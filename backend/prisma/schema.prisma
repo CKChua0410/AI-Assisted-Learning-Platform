@@ -1,0 +1,105 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  LECTURER
+  ADMIN
+}
+
+enum ExerciseType {
+  QUIZ
+  CODING
+  ESSAY
+  ASSIGNMENT
+}
+
+enum SubmissionStatus {
+  PENDING
+  SUBMITTED
+  GRADED
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime  @default(now())
+
+  student      Student?
+  lecturer     Lecturer?
+}
+
+model Student {
+  id            Int     @id @default(autoincrement())
+  userId        Int     @unique
+  studentNumber String  @unique
+  faculty       String
+  program       String
+  year          Int
+
+  user          User          @relation(fields: [userId], references: [id])
+  submissions   Submission[]
+}
+
+model Lecturer {
+  id           Int     @id @default(autoincrement())
+  userId       Int     @unique
+  staffNumber  String  @unique
+  department   String
+
+  user         User     @relation(fields: [userId], references: [id])
+  courses      Course[]
+}
+
+model Course {
+  id          Int        @id @default(autoincrement())
+  courseCode  String     @unique
+  courseName  String
+  lecturerId  Int
+  semester    String
+  year        Int
+
+  lecturer    Lecturer   @relation(fields: [lecturerId], references: [id])
+  exercises   Exercise[]
+}
+
+model Exercise {
+  id           Int          @id @default(autoincrement())
+  courseId     Int
+  title        String
+  description  String
+  difficulty   String
+  exerciseType ExerciseType
+  deadline     DateTime
+  createdAt    DateTime     @default(now())
+
+  course       Course       @relation(fields: [courseId], references: [id])
+  submissions  Submission[]
+}
+
+model Submission {
+  id             Int              @id @default(autoincrement())
+  exerciseId     Int
+  studentId      Int
+  submissionText String?
+  fileUrl        String?
+  submittedAt    DateTime         @default(now())
+  status         SubmissionStatus @default(PENDING)
+
+  exercise       Exercise @relation(fields: [exerciseId], references: [id])
+  student        Student  @relation(fields: [studentId], references: [id])
+}
