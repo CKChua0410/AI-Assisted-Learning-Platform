@@ -12,6 +12,7 @@ app.use('/api/exercises',   require('./routes/exercises'))
 app.use('/api/submissions', require('./routes/submissions'))
 app.use('/api/hints',       require('./routes/hints'))
 app.use('/api/progress',    require('./routes/progress'))
+app.use('/api/analytics',   require('./routes/analytics'))
 
 app.get('/', (req, res) => res.json({ message: 'API is running' }))
 
