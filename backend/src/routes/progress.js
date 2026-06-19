@@ -44,6 +44,19 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
         (new Date() - new Date(p.lastActiveAt)) / 60000
       )
 
+      if (idleMins >= 5 && p.status !== 'STRUGGLING') {
+        await prisma.sessionProgress.update({
+            where: {
+            studentId_courseId: {
+                studentId: p.studentId,
+                courseId
+            }
+            },
+            data: { status: 'STRUGGLING' }
+        })
+        p.status = 'STRUGGLING' // update local object too
+        }
+
       return {
         studentId: p.studentId,
         name: p.student.user.name,
