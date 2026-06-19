@@ -4,14 +4,51 @@ const auth = require('../middleware/auth')
 
 const router = express.Router()
 
+// POST - submit an exercise
 router.post('/', auth(['STUDENT']), async (req, res) => {
-  const { exerciseId, submissionText, fileUrl } = req.body
+  const { exerciseId, submissionText, fileUrl, timeSpentMins } = req.body
+
+  if (!exerciseId || !submissionText) {
+    return res.status(400).json({ error: 'exerciseId and submissionText are required' })
+  }
+
   try {
     const student = await prisma.student.findUnique({
       where: { userId: req.user.userId }
     })
+
+    if (!student) return res.status(404).json({ error: 'Student profile not found' })
+
+    // Check if student already submitted — if so, increment attemptCount
+    const existing = await prisma.submission.findFirst({
+      where: { exerciseId: parseInt(exerciseId), studentId: student.id }
+    })
+
+    if (existing) {
+      const updated = await prisma.submission.update({
+        where: { id: existing.id },
+        data: {
+          submissionText,
+          fileUrl: fileUrl || null,
+          status: 'SUBMITTED',
+          submittedAt: new Date(),
+          attemptCount: existing.attemptCount + 1,
+          timeSpentMins: timeSpentMins || null
+        }
+      })
+      return res.json(updated)
+    }
+
     const submission = await prisma.submission.create({
-      data: { exerciseId, studentId: student.id, submissionText, fileUrl, status: 'SUBMITTED' }
+      data: {
+        exerciseId: parseInt(exerciseId),
+        studentId: student.id,
+        submissionText,
+        fileUrl: fileUrl || null,
+        status: 'SUBMITTED',
+        timeSpentMins: timeSpentMins || null,
+        attemptCount: 1
+      }
     })
     res.status(201).json(submission)
   } catch (err) {
@@ -19,32 +56,100 @@ router.post('/', auth(['STUDENT']), async (req, res) => {
   }
 })
 
+// GET - all submissions for an exercise (lecturer only)
 router.get('/exercise/:exerciseId', auth(['LECTURER']), async (req, res) => {
-  const submissions = await prisma.submission.findMany({
-    where: { exerciseId: parseInt(req.params.exerciseId) },
-    include: { student: { include: { user: true } } }
-  })
-  res.json(submissions)
+  try {
+    const submissions = await prisma.submission.findMany({
+      where: { exerciseId: parseInt(req.params.exerciseId) },
+      include: { student: { include: { user: true } } },
+      orderBy: { submittedAt: 'desc' }
+    })
+    res.json(submissions)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
 })
 
+// GET - current student's own submissions
 router.get('/my', auth(['STUDENT']), async (req, res) => {
-  const student = await prisma.student.findUnique({
-    where: { userId: req.user.userId }
-  })
-  const submissions = await prisma.submission.findMany({
-    where: { studentId: student.id },
-    include: { exercise: true }
-  })
-  res.json(submissions)
+  try {
+    const student = await prisma.student.findUnique({
+      where: { userId: req.user.userId }
+    })
+
+    if (!student) return res.status(404).json({ error: 'Student profile not found' })
+
+    const submissions = await prisma.submission.findMany({
+      where: { studentId: student.id },
+      include: { exercise: true },
+      orderBy: { submittedAt: 'desc' }
+    })
+    res.json(submissions)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
 })
 
+// GET - single submission
 router.get('/:id', auth(), async (req, res) => {
-  const submission = await prisma.submission.findUnique({
-    where: { id: parseInt(req.params.id) },
-    include: { exercise: true, student: { include: { user: true } } }
-  })
-  if (!submission) return res.status(404).json({ error: 'Submission not found' })
-  res.json(submission)
+  try {
+    const submission = await prisma.submission.findUnique({
+      where: { id: parseInt(req.params.id) },
+      include: { exercise: true, student: { include: { user: true } } }
+    })
+    if (!submission) return res.status(404).json({ error: 'Submission not found' })
+
+    // Students can only view their own submissions
+    if (req.user.role === 'STUDENT') {
+      const student = await prisma.student.findUnique({
+        where: { userId: req.user.userId }
+      })
+      if (submission.studentId !== student.id) {
+        return res.status(403).json({ error: 'Not authorized to view this submission' })
+      }
+    }
+
+    res.json(submission)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// PATCH - grade a submission (lecturer only)
+router.patch('/:id/grade', auth(['LECTURER']), async (req, res) => {
+  const { score, feedback } = req.body
+
+  if (score === undefined || score < 0 || score > 100) {
+    return res.status(400).json({ error: 'Score must be between 0 and 100' })
+  }
+
+  try {
+    const submission = await prisma.submission.update({
+      where: { id: parseInt(req.params.id) },
+      data: {
+        score,
+        feedback: feedback || null,
+        status: 'GRADED'
+      }
+    })
+    res.json(submission)
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+// PATCH - update error message (called when student runs code and gets an error)
+router.patch('/:id/error', auth(['STUDENT']), async (req, res) => {
+  const { errorMessage } = req.body
+  try {
+    const submission = await prisma.submission.update({
+      where: { id: parseInt(req.params.id) },
+      data: { errorMessage }
+    })
+    res.json(submission)
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
 })
 
 module.exports = router

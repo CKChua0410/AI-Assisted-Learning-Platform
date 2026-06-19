@@ -1,11 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["driverAdapters"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -21,14 +15,31 @@ enum Role {
 enum ExerciseType {
   QUIZ
   CODING
-  ESSAY
-  ASSIGNMENT
+  MCQ
 }
 
 enum SubmissionStatus {
   PENDING
   SUBMITTED
   GRADED
+}
+
+enum SessionStatus {
+  UPCOMING
+  LIVE
+  DONE
+}
+
+enum ExerciseStatus {
+  LOCKED
+  ACTIVE
+  COMPLETE
+}
+
+enum StudentStatus {
+  ON_TRACK
+  STRUGGLING
+  AHEAD
 }
 
 model User {
@@ -50,9 +61,12 @@ model Student {
   faculty       String
   program       String
   year          Int
+  seatNumber    String? // e.g. B08, A12
 
   user          User          @relation(fields: [userId], references: [id])
   submissions   Submission[]
+  hints         HintLog[]
+  progress      SessionProgress[]
 }
 
 model Lecturer {
@@ -66,29 +80,40 @@ model Lecturer {
 }
 
 model Course {
-  id          Int        @id @default(autoincrement())
-  courseCode  String     @unique
-  courseName  String
-  lecturerId  Int
-  semester    String
-  year        Int
+  id            Int           @id @default(autoincrement())
+  courseCode    String        @unique
+  courseName    String
+  lecturerId    Int
+  semester      String
+  year          Int
+  status        SessionStatus @default(UPCOMING) // live/done/upcoming
+  sessionDate   DateTime?     // scheduled date/time
+  durationMins  Int           @default(120)
+  topics        String?       // e.g. "while, for, conditionals"
+  sessionNumber Int           @default(1)
 
   lecturer    Lecturer   @relation(fields: [lecturerId], references: [id])
   exercises   Exercise[]
+  progress    SessionProgress[]
 }
 
 model Exercise {
-  id           Int          @id @default(autoincrement())
-  courseId     Int
-  title        String
-  description  String
-  difficulty   String
-  exerciseType ExerciseType
-  deadline     DateTime
-  createdAt    DateTime     @default(now())
+  id             Int            @id @default(autoincrement())
+  courseId       Int
+  title          String
+  description    String
+  difficulty     String         // Easy, Medium, Hard
+  exerciseType   ExerciseType
+  status         ExerciseStatus @default(LOCKED)
+  starterCode    String?        // initial code shown to student
+  sampleSolution String?        // hidden from students
+  expectedOutput String?        // for auto-grading
+  orderIndex     Int            @default(0) // exercise order in session
+  createdAt      DateTime       @default(now())
 
   course       Course       @relation(fields: [courseId], references: [id])
   submissions  Submission[]
+  hints        HintLog[]
 }
 
 model Submission {
@@ -99,7 +124,43 @@ model Submission {
   fileUrl        String?
   submittedAt    DateTime         @default(now())
   status         SubmissionStatus @default(PENDING)
+  score          Float?           // 0-100
+  feedback       String?          // AI-generated feedback
+  errorMessage   String?          // last error detected
+  attemptCount   Int              @default(1)
+  timeSpentMins  Int?             // time spent on this exercise
 
   exercise       Exercise @relation(fields: [exerciseId], references: [id])
   student        Student  @relation(fields: [studentId], references: [id])
+}
+
+// Tracks hint requests per student per exercise
+model HintLog {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  exerciseId Int
+  hintNumber Int      // 1, 2, 3...
+  hintText   String
+  createdAt  DateTime @default(now())
+
+  student    Student  @relation(fields: [studentId], references: [id])
+  exercise   Exercise @relation(fields: [exerciseId], references: [id])
+}
+
+// Tracks student progress per session (for live monitor)
+model SessionProgress {
+  id             Int           @id @default(autoincrement())
+  studentId      Int
+  courseId       Int
+  status         StudentStatus @default(ON_TRACK)
+  overallScore   Float         @default(0)
+  lastActiveAt   DateTime      @default(now())
+  idleMins       Int           @default(0)
+  helpRequested  Boolean       @default(false)
+  updatedAt      DateTime      @updatedAt
+
+  student        Student @relation(fields: [studentId], references: [id])
+  course         Course  @relation(fields: [courseId], references: [id])
+
+  @@unique([studentId, courseId])
 }

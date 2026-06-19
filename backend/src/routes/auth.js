@@ -4,9 +4,19 @@ const jwt = require('jsonwebtoken')
 const prisma = require('../lib/prisma')
 
 const router = express.Router()
+const ALLOWED_ROLES = ['STUDENT', 'LECTURER']
 
 router.post('/register', async (req, res) => {
   const { name, email, password, role, ...profileData } = req.body
+
+  // Basic validation
+  if (!name || !email || !password || !role) {
+    return res.status(400).json({ error: 'All fields are required' })
+  }
+
+  if (!ALLOWED_ROLES.includes(role)) {
+    return res.status(400).json({ error: 'Invalid role' })
+  }
   try {
     const passwordHash = await bcrypt.hash(password, 10)
     const user = await prisma.user.create({
