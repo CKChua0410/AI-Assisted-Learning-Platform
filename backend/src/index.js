@@ -6,11 +6,12 @@ const app = express()
 app.use(cors())
 app.use(express.json())
 
-app.use('/api/auth', require('./routes/auth'))
-app.use('/api/courses', require('./routes/courses'))
-app.use('/api/exercises', require('./routes/exercises'))
+app.use('/api/auth',        require('./routes/auth'))
+app.use('/api/courses',     require('./routes/courses'))
+app.use('/api/exercises',   require('./routes/exercises'))
 app.use('/api/submissions', require('./routes/submissions'))
-app.use('/api/hints', require('./routes/hints'))
+app.use('/api/hints',       require('./routes/hints'))
+app.use('/api/progress',    require('./routes/progress'))
 
 app.get('/', (req, res) => res.json({ message: 'API is running' }))
 
