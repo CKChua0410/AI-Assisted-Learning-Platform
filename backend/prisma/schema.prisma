@@ -67,6 +67,7 @@ model Student {
   submissions   Submission[]
   hints         HintLog[]
   progress      SessionProgress[]
+  answers       Answer[]
 }
 
 model Lecturer {
@@ -111,9 +112,46 @@ model Exercise {
   orderIndex     Int            @default(0) // exercise order in session
   createdAt      DateTime       @default(now())
 
-  course       Course       @relation(fields: [courseId], references: [id])
-  submissions  Submission[]
-  hints        HintLog[]
+  course        Course       @relation(fields: [courseId], references: [id])
+  submissions   Submission[]
+  hints         HintLog[]
+  questions     Question[]
+}
+
+model Question {
+  id           Int      @id @default(autoincrement())
+  exerciseId   Int
+  questionText String
+  orderIndex   Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  exercise    Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  options     Option[]
+  answers     Answer[]
+}
+
+model Option {
+  id         Int     @id @default(autoincrement())
+  questionId Int
+  optionText String
+  isCorrect  Boolean @default(false)
+  orderIndex Int     @default(0)
+
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers     Answer[]
+}
+
+model Answer {
+  id          Int      @id @default(autoincrement())
+  studentId   Int
+  questionId  Int
+  optionId    Int
+  isCorrect   Boolean  @default(false)
+  answeredAt  DateTime @default(now())
+
+  student     Student  @relation(fields: [studentId], references: [id])
+  question    Question @relation(fields: [questionId], references: [id])
+  option      Option   @relation(fields: [optionId], references: [id])
 }
 
 model Submission {
