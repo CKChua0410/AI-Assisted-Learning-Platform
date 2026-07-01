@@ -4,7 +4,6 @@ const auth = require('../middleware/auth')
 
 const router = express.Router()
 
-// POST - submit an exercise
 router.post('/', auth(['STUDENT']), async (req, res) => {
   const { exerciseId, submissionText, fileUrl, timeSpentMins } = req.body
 
@@ -19,7 +18,6 @@ router.post('/', auth(['STUDENT']), async (req, res) => {
 
     if (!student) return res.status(404).json({ error: 'Student profile not found' })
 
-    // Check if student already submitted — if so, increment attemptCount
     const existing = await prisma.submission.findFirst({
       where: { exerciseId: parseInt(exerciseId), studentId: student.id }
     })
@@ -56,7 +54,6 @@ router.post('/', auth(['STUDENT']), async (req, res) => {
   }
 })
 
-// GET - all submissions for an exercise (lecturer only)
 router.get('/exercise/:exerciseId', auth(['LECTURER']), async (req, res) => {
   try {
     const submissions = await prisma.submission.findMany({
@@ -70,7 +67,6 @@ router.get('/exercise/:exerciseId', auth(['LECTURER']), async (req, res) => {
   }
 })
 
-// GET - current student's own submissions
 router.get('/my', auth(['STUDENT']), async (req, res) => {
   try {
     const student = await prisma.student.findUnique({
@@ -90,32 +86,44 @@ router.get('/my', auth(['STUDENT']), async (req, res) => {
   }
 })
 
-// GET - single submission
 router.get('/:id', auth(), async (req, res) => {
   try {
     const submission = await prisma.submission.findUnique({
       where: { id: parseInt(req.params.id) },
-      include: { exercise: true, student: { include: { user: true } } }
+      include: { 
+        exercise: true, 
+        student: { 
+          include: { user: true } 
+        } 
+      }
     })
-    if (!submission) return res.status(404).json({ error: 'Submission not found' })
 
-    // Students can only view their own submissions
+    if (!submission) {
+      return res.status(404).json({ error: 'Submission not found' })
+    }
+
     if (req.user.role === 'STUDENT') {
       const student = await prisma.student.findUnique({
         where: { userId: req.user.userId }
       })
-      if (submission.studentId !== student.id) {
+
+      if (!student || submission.studentId !== student.id) {
         return res.status(403).json({ error: 'Not authorized to view this submission' })
       }
+    } 
+    else if (req.user.role === 'LECTURER') {
+    } 
+    else {
+      return res.status(403).json({ error: 'Not authorized' })
     }
 
     res.json(submission)
   } catch (err) {
+    console.error(err)
     res.status(500).json({ error: err.message })
   }
 })
 
-// PATCH - grade a submission (lecturer only)
 router.patch('/:id/grade', auth(['LECTURER']), async (req, res) => {
   const { score, feedback } = req.body
 
@@ -138,7 +146,6 @@ router.patch('/:id/grade', auth(['LECTURER']), async (req, res) => {
   }
 })
 
-// PATCH - update error message (called when student runs code and gets an error)
 router.patch('/:id/error', auth(['STUDENT']), async (req, res) => {
   const { errorMessage } = req.body
   try {
