@@ -283,10 +283,9 @@ async function dismissHelp(studentId) {
 async function goToSession5Exercises(courseId) {
   currentCourseId = courseId
 
-  // NEW: get the course so we know its current status
   const courses = await apiCall('/courses')
   const course = courses.find(c => c.id === courseId)
-  if (course) updateGoLiveButton(course)
+  if (course) updateSessionStatusUI(course)   // renamed from updateGoLiveButton
 
   await loadTutorExercises(courseId)
   showTutorView('session5-exercises', document.querySelectorAll('#page-tutor .nav-item')[1])
@@ -512,6 +511,43 @@ function updateGoLiveButton(course) {
   } else {
     // DONE or any other terminal state — nothing left to do
     btn.classList.add('hidden')
+  }
+}
+
+function updateSessionStatusUI(course) {
+  const btn = document.getElementById('tv-session-golive-btn')
+  const badge = document.getElementById('tv-session-status-badge')
+
+  // --- Button ---
+  if (btn) {
+    if (course.status === 'UPCOMING') {
+      btn.textContent = 'Go Live'
+      btn.classList.remove('hidden')
+      btn.onclick = () => updateSessionStatus(course.id, 'LIVE')
+    } else if (course.status === 'LIVE') {
+      btn.textContent = 'Mark Complete'
+      btn.classList.remove('hidden')
+      btn.onclick = () => updateSessionStatus(course.id, 'DONE')
+    } else {
+      btn.classList.add('hidden')
+    }
+  }
+
+  // --- Badge ---
+  if (badge) {
+    if (course.status === 'LIVE') {
+      badge.innerHTML = `<span class="pulse-dot" style="background:white;width:6px;height:6px;"></span>LIVE`
+      badge.style.background = '' // fall back to your default .live-badge (red/teal) styling
+      badge.classList.remove('hidden')
+    } else if (course.status === 'UPCOMING') {
+      badge.innerHTML = `UPCOMING`
+      badge.style.background = 'var(--slate)'
+      badge.classList.remove('hidden')
+    } else if (course.status === 'DONE') {
+      badge.innerHTML = `COMPLETED`
+      badge.style.background = 'var(--green)'
+      badge.classList.remove('hidden')
+    }
   }
 }
 
