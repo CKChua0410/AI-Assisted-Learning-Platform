@@ -196,6 +196,7 @@ model SessionProgress {
   idleMins       Int           @default(0)
   helpRequested  Boolean       @default(false)
   isOnline       Boolean       @default(false)
+  checkInAt      DateTime?
   updatedAt      DateTime      @updatedAt
 
   student        Student @relation(fields: [studentId], references: [id])
