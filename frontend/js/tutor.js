@@ -282,6 +282,12 @@ async function dismissHelp(studentId) {
 // ============================================================ SESSION EXERCISES ============================================================
 async function goToSession5Exercises(courseId) {
   currentCourseId = courseId
+
+  // NEW: get the course so we know its current status
+  const courses = await apiCall('/courses')
+  const course = courses.find(c => c.id === courseId)
+  if (course) updateGoLiveButton(course)
+
   await loadTutorExercises(courseId)
   showTutorView('session5-exercises', document.querySelectorAll('#page-tutor .nav-item')[1])
 }
@@ -475,6 +481,37 @@ async function updateExerciseStatus(exerciseId, status) {
     showTutorView('session5-exercises', null)
   } catch (err) {
     alert('Failed to update: ' + err.message)
+  }
+}
+
+async function updateSessionStatus(courseId, status) {
+  const labels = { LIVE: 'go live', DONE: 'mark as done', UPCOMING: 'set as upcoming' }
+  if (!confirm(`Are you sure you want to ${labels[status] || 'update this session'}?`)) return
+
+  try {
+    await apiCall(`/courses/${courseId}/status`, 'PATCH', { status })
+    alert(`Session status updated to ${status}`)
+    await goToSession5Exercises(courseId) // refresh the page with new status
+  } catch (err) {
+    alert('Failed to update session status: ' + err.message)
+  }
+}
+
+function updateGoLiveButton(course) {
+  const btn = document.getElementById('tv-session-golive-btn')
+  if (!btn) return
+
+  if (course.status === 'UPCOMING') {
+    btn.textContent = 'Go Live'
+    btn.classList.remove('hidden')
+    btn.onclick = () => updateSessionStatus(course.id, 'LIVE')
+  } else if (course.status === 'LIVE') {
+    btn.textContent = 'Mark Complete'
+    btn.classList.remove('hidden')
+    btn.onclick = () => updateSessionStatus(course.id, 'DONE')
+  } else {
+    // DONE or any other terminal state — nothing left to do
+    btn.classList.add('hidden')
   }
 }
 
