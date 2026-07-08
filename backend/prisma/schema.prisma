@@ -6,6 +6,171 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime  @default(now())
+  lecturer     Lecturer?
+  student      Student?
+}
+
+model Student {
+  id            Int               @id @default(autoincrement())
+  userId        Int               @unique
+  studentNumber String            @unique
+  faculty       String
+  program       String
+  year          Int
+  seatNumber    String?
+  answers       Answer[]
+  enrollments   Enrollment[]
+  hints         HintLog[]
+  progress      SessionProgress[]
+  user          User              @relation(fields: [userId], references: [id])
+  submissions   Submission[]
+}
+
+model Lecturer {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique
+  staffNumber String   @unique
+  department  String
+  courses     Course[]
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model Course {
+  id            Int               @id @default(autoincrement())
+  courseCode    String
+  courseName    String
+  lecturerId    Int
+  semester      String
+  year          Int
+  durationMins  Int               @default(120)
+  sessionDate   DateTime?
+  sessionNumber Int               @default(1)
+  status        SessionStatus     @default(UPCOMING)
+  topics        String?
+  lecturer      Lecturer          @relation(fields: [lecturerId], references: [id])
+  enrollments   Enrollment[]
+  exercises     Exercise[]
+  progress      SessionProgress[]
+
+  @@unique([courseCode, sessionNumber])
+}
+
+model Exercise {
+  id             Int            @id @default(autoincrement())
+  courseId       Int
+  title          String
+  description    String
+  difficulty     String
+  exerciseType   ExerciseType
+  createdAt      DateTime       @default(now())
+  expectedOutput String?
+  orderIndex     Int            @default(0)
+  sampleSolution String?
+  starterCode    String?
+  status         ExerciseStatus @default(LOCKED)
+  course         Course         @relation(fields: [courseId], references: [id])
+  hints          HintLog[]
+  questions      Question[]
+  submissions    Submission[]
+}
+
+model Question {
+  id           Int      @id @default(autoincrement())
+  exerciseId   Int
+  questionText String
+  orderIndex   Int      @default(0)
+  createdAt    DateTime @default(now())
+  answers      Answer[]
+  options      Option[]
+  exercise     Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+}
+
+model Option {
+  id         Int      @id @default(autoincrement())
+  questionId Int
+  optionText String
+  isCorrect  Boolean  @default(false)
+  orderIndex Int      @default(0)
+  answers    Answer[]
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model Answer {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  questionId Int
+  optionId   Int
+  isCorrect  Boolean  @default(false)
+  answeredAt DateTime @default(now())
+  option     Option   @relation(fields: [optionId], references: [id])
+  question   Question @relation(fields: [questionId], references: [id])
+  student    Student  @relation(fields: [studentId], references: [id])
+}
+
+model Submission {
+  id             Int              @id @default(autoincrement())
+  exerciseId     Int
+  studentId      Int
+  submissionText String?
+  fileUrl        String?
+  submittedAt    DateTime         @default(now())
+  status         SubmissionStatus @default(PENDING)
+  attemptCount   Int              @default(1)
+  errorMessage   String?
+  feedback       String?
+  score          Float?
+  timeSpentMins  Int?
+  exercise       Exercise         @relation(fields: [exerciseId], references: [id])
+  student        Student          @relation(fields: [studentId], references: [id])
+}
+
+model HintLog {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  exerciseId Int
+  hintNumber Int
+  hintText   String
+  createdAt  DateTime @default(now())
+  exercise   Exercise @relation(fields: [exerciseId], references: [id])
+  student    Student  @relation(fields: [studentId], references: [id])
+}
+
+model SessionProgress {
+  id            Int           @id @default(autoincrement())
+  studentId     Int
+  courseId      Int
+  status        StudentStatus @default(ON_TRACK)
+  overallScore  Float         @default(0)
+  lastActiveAt  DateTime      @default(now())
+  idleMins      Int           @default(0)
+  helpRequested Boolean       @default(false)
+  updatedAt     DateTime      @updatedAt
+  isOnline      Boolean       @default(false)
+  checkedInAt   DateTime?
+  course        Course        @relation(fields: [courseId], references: [id])
+  student       Student       @relation(fields: [studentId], references: [id])
+
+  @@unique([studentId, courseId])
+}
+
+model Enrollment {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  courseId   Int
+  enrolledAt DateTime @default(now())
+  course     Course   @relation(fields: [courseId], references: [id])
+  student    Student  @relation(fields: [studentId], references: [id])
+
+  @@unique([studentId, courseId])
+}
+
 enum Role {
   STUDENT
   LECTURER
@@ -40,181 +205,4 @@ enum StudentStatus {
   ON_TRACK
   STRUGGLING
   AHEAD
-}
-
-model User {
-  id           Int       @id @default(autoincrement())
-  name         String
-  email        String    @unique
-  passwordHash String
-  role         Role
-  createdAt    DateTime  @default(now())
-
-  student      Student?
-  lecturer     Lecturer?
-}
-
-model Student {
-  id            Int     @id @default(autoincrement())
-  userId        Int     @unique
-  studentNumber String  @unique
-  faculty       String
-  program       String
-  year          Int
-  seatNumber    String? // e.g. B08, A12
-
-  user          User          @relation(fields: [userId], references: [id])
-  submissions   Submission[]
-  hints         HintLog[]
-  progress      SessionProgress[]
-  answers       Answer[]
-  enrollments   Enrollment[]
-}
-
-model Lecturer {
-  id           Int     @id @default(autoincrement())
-  userId       Int     @unique
-  staffNumber  String  @unique
-  department   String
-
-  user         User     @relation(fields: [userId], references: [id])
-  courses      Course[]
-}
-
-model Course {
-  id            Int           @id @default(autoincrement())
-  courseCode    String        @unique
-  courseName    String
-  lecturerId    Int
-  semester      String
-  year          Int
-  status        SessionStatus @default(UPCOMING) // live/done/upcoming
-  sessionDate   DateTime?     // scheduled date/time
-  durationMins  Int           @default(120)
-  topics        String?       // e.g. "while, for, conditionals"
-  sessionNumber Int           @default(1)
-
-  lecturer    Lecturer   @relation(fields: [lecturerId], references: [id])
-  exercises   Exercise[]
-  progress    SessionProgress[]
-  enrollments Enrollment[]
-}
-
-model Exercise {
-  id             Int            @id @default(autoincrement())
-  courseId       Int
-  title          String
-  description    String
-  difficulty     String         // Easy, Medium, Hard
-  exerciseType   ExerciseType
-  status         ExerciseStatus @default(LOCKED)
-  starterCode    String?        // initial code shown to student
-  sampleSolution String?        // hidden from students
-  expectedOutput String?        // for auto-grading
-  orderIndex     Int            @default(0) // exercise order in session
-  createdAt      DateTime       @default(now())
-
-  course        Course       @relation(fields: [courseId], references: [id])
-  submissions   Submission[]
-  hints         HintLog[]
-  questions     Question[]
-}
-
-model Question {
-  id           Int      @id @default(autoincrement())
-  exerciseId   Int
-  questionText String
-  orderIndex   Int      @default(0)
-  createdAt    DateTime @default(now())
-
-  exercise    Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
-  options     Option[]
-  answers     Answer[]
-}
-
-model Option {
-  id         Int     @id @default(autoincrement())
-  questionId Int
-  optionText String
-  isCorrect  Boolean @default(false)
-  orderIndex Int     @default(0)
-
-  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  answers     Answer[]
-}
-
-model Answer {
-  id          Int      @id @default(autoincrement())
-  studentId   Int
-  questionId  Int
-  optionId    Int
-  isCorrect   Boolean  @default(false)
-  answeredAt  DateTime @default(now())
-
-  student     Student  @relation(fields: [studentId], references: [id])
-  question    Question @relation(fields: [questionId], references: [id])
-  option      Option   @relation(fields: [optionId], references: [id])
-}
-
-model Submission {
-  id             Int              @id @default(autoincrement())
-  exerciseId     Int
-  studentId      Int
-  submissionText String?
-  fileUrl        String?
-  submittedAt    DateTime         @default(now())
-  status         SubmissionStatus @default(PENDING)
-  score          Float?           // 0-100
-  feedback       String?          // AI-generated feedback
-  errorMessage   String?          // last error detected
-  attemptCount   Int              @default(1)
-  timeSpentMins  Int?             // time spent on this exercise
-
-  exercise       Exercise @relation(fields: [exerciseId], references: [id])
-  student        Student  @relation(fields: [studentId], references: [id])
-}
-
-// Tracks hint requests per student per exercise
-model HintLog {
-  id         Int      @id @default(autoincrement())
-  studentId  Int
-  exerciseId Int
-  hintNumber Int      // 1, 2, 3...
-  hintText   String
-  createdAt  DateTime @default(now())
-
-  student    Student  @relation(fields: [studentId], references: [id])
-  exercise   Exercise @relation(fields: [exerciseId], references: [id])
-}
-
-// Tracks student progress per session (for live monitor)
-model SessionProgress {
-  id             Int           @id @default(autoincrement())
-  studentId      Int
-  courseId       Int
-  status         StudentStatus @default(ON_TRACK)
-  overallScore   Float         @default(0)
-  lastActiveAt   DateTime      @default(now())
-  idleMins       Int           @default(0)
-  helpRequested  Boolean       @default(false)
-  isOnline       Boolean       @default(false)
-  checkedInAt      DateTime?
-  updatedAt      DateTime      @updatedAt
-
-  student        Student @relation(fields: [studentId], references: [id])
-  course         Course  @relation(fields: [courseId], references: [id])
-
-  @@unique([studentId, courseId])
-}
-
-model Enrollment {
-  id         Int      @id @default(autoincrement())
-  studentId  Int
-  courseId   Int
-  enrolledAt DateTime @default(now())
-
-  student    Student  @relation(fields: [studentId], references: [id])
-  course     Course   @relation(fields: [courseId], references: [id])
-
-  @@unique([studentId, courseId])
 }
