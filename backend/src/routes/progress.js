@@ -4,9 +4,65 @@ const auth = require('../middleware/auth')
 
 const router = express.Router()
 
+router.patch('/checkin', auth(['STUDENT']), async (req, res) => {
+  const { courseId } = req.body
+
+  if (!courseId) return res.status(400).json({ error: 'courseId is required' })
+
+  try {
+    const student = await prisma.student.findUnique({
+      where: { userId: req.user.userId }
+    })
+
+    if (!student) return res.status(404).json({ error: 'Student profile not found' })
+
+    const existing = await prisma.sessionProgress.findUnique({
+      where: {
+        studentId_courseId: {
+          studentId: student.id,
+          courseId: parseInt(courseId)
+        }
+      }
+    })
+
+    const progress = await prisma.sessionProgress.upsert({
+      where: {
+        studentId_courseId: {
+          studentId: student.id,
+          courseId: parseInt(courseId)
+        }
+      },
+      update: {
+        checkedInAt: existing?.checkedInAt ?? new Date(),
+        isOnline: true,
+        lastActiveAt: new Date()
+      },
+      create: {
+        studentId: student.id,
+        courseId: parseInt(courseId),
+        checkedInAt: new Date(),
+        isOnline: true,
+        lastActiveAt: new Date()
+      }
+    })
+
+    res.json(progress)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
   try {
     const courseId = parseInt(req.params.courseId)
+
+    const enrolledCount = await prisma.enrollment.count({
+      where: { courseId }
+    })
+
+    const presentCount = await prisma.sessionProgress.count({
+      where: { courseId, checkedInAt: { not: null } }
+    })
 
     const progress = await prisma.sessionProgress.findMany({
       where: { courseId },
@@ -64,6 +120,7 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
         hintsUsed,
         idleMins,
         helpRequested: p.helpRequested,
+        checkedInAt: p.checkedInAt,
         lastActiveAt: p.lastActiveAt,
         submissions: submissions.map(s => ({
           exerciseId: s.exerciseId,
@@ -75,8 +132,8 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
     }))
 
     const summary = {
-      total: enriched.length,
-      present: enriched.filter(s => s.isOnline && s.idleMins < 5).length,   
+      total: enrolledCount,
+      present: presentCount,   
       struggling: enriched.filter(s => s.status === 'STRUGGLING').length,
       helpRequested: enriched.filter(s => s.helpRequested).length,
       avgScore: enriched.length > 0 
@@ -88,6 +145,23 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message })
+  }
+})
+
+// enrollment.js (new file) or add to course.js
+router.post('/course/:courseId/enroll', auth(['LECTURER']), async (req, res) => {
+  const courseId = parseInt(req.params.courseId)
+  const studentId = parseInt(req.body.studentId)
+
+  try {
+    const enrollment = await prisma.enrollment.upsert({
+      where: { studentId_courseId: { studentId, courseId } },
+      update: {},
+      create: { studentId, courseId }
+    })
+    res.status(201).json(enrollment)
+  } catch (err) {
+    res.status(400).json({ error: err.message })
   }
 })
 
