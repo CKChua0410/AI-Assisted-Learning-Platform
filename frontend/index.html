@@ -609,9 +609,15 @@
         </div>
       </div>
       <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);">
-        <div class="stat-card"><div class="stat-value">4/12</div><div class="stat-label">Sessions completed</div></div>
-        <div class="stat-card"><div class="stat-value">48</div><div class="stat-label">Students enrolled</div></div>
-        <div class="stat-card"><div class="stat-value" style="color:var(--teal);">74%</div><div class="stat-label">Avg class score so far</div></div>
+        <div class="stat-card"><div class="stat-value" id="t-sessions-completed">--</div>
+        <div class="stat-label">Sessions completed</div>
+      </div>
+        <div class="stat-card"><div class="stat-value" id="t-sessions-enrolled">--</div>
+        <div class="stat-label">Students enrolled</div>
+      </div>
+        <div class="stat-card"><div class="stat-value" id="t-sessions-avgscore" style="color:var(--teal);">--</div>
+        <div class="stat-label">Avg class score so far</div>
+      </div>
       </div>
       <div class="card">
         <div class="card-title">All Sessions</div>

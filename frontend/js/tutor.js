@@ -37,7 +37,8 @@ function showTutorView(view, btn) {
   }
 
   if (view === 'dashboard')   loadTutorDashboard()
-  if (view === 'sessions')    renderSessionList('t-session-list', 'tutor')
+  if (view === 'sessions')    {renderSessionList('t-session-list', 'tutor') 
+                              loadTutorSessionStats()}
   if (view === 'live')        loadLiveMonitor()
   if (view === 'exercises')   loadExerciseManagement()
   if (view === 'students')    loadStudentAnalytics()
@@ -122,6 +123,24 @@ async function loadTutorDashboard() {
 // ============================================================ LIVE MONITOR ============================================================
 async function goToLiveMonitor() {
   showTutorView('live', document.querySelectorAll('#page-tutor .nav-item')[1])
+}
+
+async function loadTutorSessionStats() {
+  try {
+    const courses = await apiCall('/courses')
+    if (!courses.length) return
+
+    // Assumes all sessions share one courseCode (e.g. all "CS101")
+    const courseCode = courses[0].courseCode
+
+    const stats = await apiCall(`/courses/code/${courseCode}/summary`)
+
+    document.getElementById('t-sessions-completed').textContent = `${stats.completed}/${stats.total}`
+    document.getElementById('t-sessions-enrolled').textContent = stats.enrolledCount
+    document.getElementById('t-sessions-avgscore').textContent = `${stats.avgScore}%`
+  } catch (err) {
+    console.error('Failed to load session stats:', err)
+  }
 }
 
 async function loadLiveMonitor() {
