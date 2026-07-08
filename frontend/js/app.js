@@ -1,0 +1,126 @@
+// ============================================================ STATE ============================================================
+let currentUser      = null
+let selectedPlanType = 'immediate'
+let currentCourseId  = null
+
+// ============================================================ SHARED HELPERS ============================================================
+function sessionStatusBadge(s) {
+  if (s === 'DONE')
+    return `<span class="badge badge-green">Completed</span>`
+  if (s === 'LIVE')
+    return `<span class="badge" style="background:#dcfce7;color:#15803d;gap:4px;">
+      <span class="pulse-dot" style="background:#16a34a;width:6px;height:6px;"></span>Live now
+    </span>`
+  return `<span class="badge badge-gray">Upcoming</span>`
+}
+
+function exStatusBadge(s) {
+  if (s === 'COMPLETE') return `<span class="badge badge-green">Complete</span>`
+  if (s === 'ACTIVE')   return `<span class="badge badge-teal">Active</span>`
+  return `<span class="badge badge-gray" style="opacity:0.7;">Locked 🔒</span>`
+}
+
+function escHtml(str) {
+  if (!str) return ''
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function togglePassword() {
+  const input    = document.getElementById('login-pw')
+  const showIcon = document.getElementById('pw-eye-show')
+  const hideIcon = document.getElementById('pw-eye-hide')
+  if (input.type === 'password') {
+    input.type = 'text'
+    showIcon.classList.add('hidden')
+    hideIcon.classList.remove('hidden')
+  } else {
+    input.type = 'password'
+    showIcon.classList.remove('hidden')
+    hideIcon.classList.add('hidden')
+  }
+}
+
+function formatPlanText(text) {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^### (.+)$/gm, '<h3 style="font-size:14px;font-weight:700;margin:16px 0 8px;">$1</h3>')
+    .replace(/^## (.+)$/gm,  '<h3 style="font-size:15px;font-weight:700;margin:16px 0 8px;">$1</h3>')
+    .replace(/^# (.+)$/gm,   '<h3 style="font-size:16px;font-weight:700;margin:16px 0 8px;">$1</h3>')
+    .replace(/^- (.+)$/gm,   '<div style="padding:3px 0;">• $1</div>')
+    .replace(/\n{2,}/g, '<br>')
+}
+
+// ============================================================ HASH ROUTING ============================================================
+let _isRouting = false  // guard flag
+
+function pushRoute(view, role) {
+  _isRouting = true
+  window.location.hash = `${role}/${view}`
+  setTimeout(() => { _isRouting = false }, 50)
+}
+
+window.addEventListener('hashchange', () => {
+  if (_isRouting) return  // ignore hash changes we triggered ourselves
+  
+  const hash = window.location.hash.replace('#', '')
+  const [role, ...viewParts] = hash.split('/')
+  const view = viewParts.join('/')
+  if (!currentUser || !view) return
+
+  if (role === 'student') {
+    const navMap = { dashboard: 0, 'lab-sessions': 1, lab: 1, feedback: 2 }
+    const btn = document.querySelectorAll('#page-student .nav-item')[navMap[view]]
+    showStudentView(view, btn || null)
+  } else if (role === 'tutor') {
+    const navMap = {
+      dashboard: 0, sessions: 1, 'session5-exercises': 1,
+      'exercise-detail': 1, live: 1, exercises: 2, students: 3, teachingplan: 4
+    }
+    const btn = document.querySelectorAll('#page-tutor .nav-item')[navMap[view]]
+    showTutorView(view, btn || null)
+  }
+})
+
+// ============================================================ KEYBOARD EVENTS ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('login-uid').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('login-pw').focus()
+  })
+  document.getElementById('login-pw').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleLogin()
+  })
+})
+
+// ============================================================ GLOBAL EXPORTS ============================================================
+window.loadStudentLab         = loadStudentLab
+window.goToSession5Exercises  = goToSession5Exercises
+window.showExerciseDetail     = showExerciseDetail
+window.viewStudentDetail      = viewStudentDetail
+window.loadExercise           = loadExercise
+window.submitCodingAnswer     = submitCodingAnswer
+window.submitMCQAnswers       = submitMCQAnswers
+window.getHint                = getHint
+window.requestHelp            = requestHelp
+window.requestHint            = requestHint
+window.goToLiveMonitor        = goToLiveMonitor
+window.selectStudentDetail    = selectStudentDetail
+window.dismissHelp            = dismissHelp
+window.updateExerciseStatus   = updateExerciseStatus
+window.showNewExercise        = showNewExercise
+window.saveExercise           = saveExercise
+window.selectPlanType         = selectPlanType
+window.generateTeachingPlan   = generateTeachingPlan
+window.showStudentView        = showStudentView
+window.showTutorView          = showTutorView
+window.logout                 = logout
+window.togglePassword         = togglePassword
+window.handleLogin            = handleLogin
+window.demoLogin              = demoLogin
+window.switchTab              = switchTab
+window.runCode                = runCode
+window.viewFeedback           = viewFeedback
+window.gradeSubmission        = gradeSubmission
+window.pushRoute              = pushRoute

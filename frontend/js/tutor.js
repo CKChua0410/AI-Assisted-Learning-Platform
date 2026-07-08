@@ -1,0 +1,767 @@
+// ============================================================ TUTOR NAV ============================================================
+function showTutorView(view, btn) {
+  console.log('showTutorView called:', view)
+
+  document.querySelectorAll('#page-tutor .nav-item').forEach(b => b.classList.remove('active'))
+  if (btn) btn.classList.add('active')
+
+  const views = [
+    'tv-dashboard', 'tv-sessions', 'tv-session5-exercises',
+    'tv-exercise-detail', 'tv-live', 'tv-exercises',
+    'tv-students', 'tv-teachingplan'
+  ]
+  views.forEach(id => {
+    const el = document.getElementById(id)
+    if (el) el.classList.add('hidden')
+    else console.warn('Missing element:', id)
+  })
+
+  const map = {
+    dashboard:            'tv-dashboard',
+    sessions:             'tv-sessions',
+    'session5-exercises': 'tv-session5-exercises',
+    'exercise-detail':    'tv-exercise-detail',
+    live:                 'tv-live',
+    exercises:            'tv-exercises',
+    students:             'tv-students',
+    teachingplan:         'tv-teachingplan'
+  }
+
+  const target = document.getElementById(map[view])
+  if (target) target.classList.remove('hidden')
+  else { console.error('Target view not found:', map[view]); return }
+
+  const navItems = document.querySelectorAll('#page-tutor .nav-item')
+  if (['sessions','session5-exercises','exercise-detail','live'].includes(view)) {
+    navItems[1]?.classList.add('active')
+  }
+
+  if (view === 'dashboard')   loadTutorDashboard()
+  if (view === 'sessions')    renderSessionList('t-session-list', 'tutor')
+  if (view === 'live')        loadLiveMonitor()
+  if (view === 'exercises')   loadExerciseManagement()
+  if (view === 'students')    loadStudentAnalytics()
+  if (view === 'teachingplan') loadTeachingPlanContext()
+}
+
+// ============================================================ TUTOR DASHBOARD ============================================================
+async function loadTutorDashboard() {
+  try {
+    // GET /api/courses
+    const courses = await apiCall('/courses')
+    const liveCourse = courses.find(c => c.status === 'LIVE')
+    if (!liveCourse) {
+      console.warn('No live course found')
+      return
+    }
+    currentCourseId = liveCourse.id
+
+    // GET /api/progress/course/:courseId
+    const monitor = await apiCall(`/progress/course/${liveCourse.id}`)
+
+    const statCards = document.querySelectorAll('#tv-dashboard .stat-grid .stat-card')
+    statCards[0].querySelector('.stat-value').textContent = monitor.summary.total
+    statCards[1].querySelector('.stat-value').textContent = `${monitor.summary.avgScore}%`
+    statCards[2].querySelector('.stat-value').textContent = monitor.summary.struggling
+    statCards[3].querySelector('.stat-value').textContent = monitor.summary.helpRequested
+
+    // Inside loadTutorDashboard()
+    const activityContainer = document.querySelector('#tv-dashboard .scroll-list')
+
+    if (activityContainer && monitor.students.length > 0) {
+      activityContainer.innerHTML = monitor.students.slice(0, 4).map(s => {
+        
+        const isOffline = s.status === 'OFFLINE';
+        const isStruggling = s.status === 'STRUGGLING';
+
+        const statusText = isOffline
+          ? 'Offline'
+          : isStruggling
+            ? (s.idleMins !== null && s.idleMins >= 5
+                ? `Struggling · ${s.idleMins} min idle`
+                : `Struggling · Score: ${s.overallScore || 0}%`)
+            : `On track · Score: ${s.overallScore || 0}%`;
+
+        const badgeText = isOffline ? 'OFFLINE' : isStruggling ? 'STRUGGLING' : 'ON TRACK';
+        const badgeColor = isOffline ? 'slate' : isStruggling ? 'red' : 'teal';
+
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;
+            padding:10px 0;border-bottom:1px solid var(--border);">
+            <div>
+              <div style="font-size:13px;font-weight:500;">${s.name}</div>
+              <div style="font-size:12px;color:${isStruggling ? 'var(--red)' : 'var(--slate)'};">
+                ${statusText}
+              </div>
+            </div>
+            <span class="badge badge-${badgeColor}">${badgeText}</span>
+          </div>`;
+      }).join('');
+    }
+    const helpRequestsContainer = document.querySelector('#tv-dashboard .help-requests-list')
+    const helpStudents = monitor.students.filter(s => s.helpRequested)
+
+    if (helpRequestsContainer) {
+      helpRequestsContainer.innerHTML = helpStudents.length > 0
+        ? helpStudents.map(s => `
+            <div style="display:flex;align-items:center;justify-content:space-between;
+              padding:10px 0;border-bottom:1px solid var(--border);">
+              <div>
+                <div style="font-size:13px;font-weight:500;">${s.name}</div>
+                <div style="font-size:12px;color:var(--slate);">${s.studentNumber} · Seat ${s.seatNumber || 'N/A'}</div>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="goToLiveMonitor()">View</button>
+            </div>`).join('')
+        : '<div style="font-size:13px;color:var(--slate);padding:8px 0;">No pending help requests.</div>'
+    }
+  } catch (err) {
+    console.error('Failed to load tutor dashboard:', err)
+  }
+}
+
+// ============================================================ LIVE MONITOR ============================================================
+async function goToLiveMonitor() {
+  showTutorView('live', document.querySelectorAll('#page-tutor .nav-item')[1])
+}
+
+async function loadLiveMonitor() {
+  try {
+    if (!currentCourseId) {
+      // GET /api/courses to find live course
+      const courses = await apiCall('/courses')
+      const liveCourse = courses.find(c => c.status === 'LIVE')
+      if (!liveCourse) {
+        document.querySelector('#tv-live .scroll-list').innerHTML =
+          '<div style="padding:20px;text-align:center;color:var(--slate);">No live session found.</div>'
+        return
+      }
+      currentCourseId = liveCourse.id
+    }
+
+    // GET /api/progress/course/:courseId
+    const monitor = await apiCall(`/progress/course/${currentCourseId}`)
+    const container = document.querySelector('#tv-live .scroll-list')
+
+    container.innerHTML = monitor.students.length > 0
+      ? monitor.students.map(s => `
+          <div class="student-row ${s.status === 'STRUGGLING' ? 'struggling' : s.status === 'AHEAD' ? 'ahead' : ''}"
+            onclick="selectStudentDetail(this, ${JSON.stringify(s).replace(/"/g, '&quot;')})">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:13px;font-weight:600;">${s.name}
+                  <span style="font-size:11px;color:var(--slate);margin-left:6px;">
+                    ${s.seatNumber || ''} · ${s.studentNumber}
+                  </span>
+                </div>
+                <div style="font-size:12px;color:${s.status === 'STRUGGLING' ? 'var(--red)' : 'var(--slate)'};">
+                  ${s.status === 'STRUGGLING'
+                    ? (s.idleMins !== null && s.idleMins >= 5
+                        ? `Struggling · ${s.idleMins} min idle`
+                        : `Struggling · Score: ${s.overallScore}%`)
+                    : `Active · Score: ${s.overallScore}%`}
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:18px;font-weight:700;color:${
+                  s.status === 'STRUGGLING' ? 'var(--red)' : 'var(--teal)'
+                };">${s.overallScore}%</div>
+                <span class="badge badge-${
+                  s.status === 'STRUGGLING' ? 'red' :
+                  s.status === 'AHEAD'      ? 'green' : 'teal'
+                }">${s.status}</span>
+              </div>
+            </div>
+            <div class="progress-wrap" style="margin-top:8px;">
+              <div class="progress-bar" style="width:${s.overallScore}%;background:${
+                s.status === 'STRUGGLING' ? 'var(--red)' : 'var(--teal)'
+              };"></div>
+            </div>
+          </div>`).join('')
+      : '<div style="padding:20px;text-align:center;color:var(--slate);">No students in session yet.</div>'
+
+    // Auto-refresh every 30 seconds
+    setTimeout(loadLiveMonitor, 30000)
+  } catch (err) {
+    console.error('Failed to load monitor:', err)
+  }
+}
+
+async function goToLiveMonitorAndSelect(studentId) {
+  await goToLiveMonitor()
+  // Wait briefly for loadLiveMonitor's DOM render to finish
+  setTimeout(() => {
+    const row = document.querySelector(`.student-row[onclick*="studentId&quot;:${studentId}"]`)
+    if (row) row.click()
+  }, 300)
+}
+
+function selectStudentDetail(row, student) {
+  document.querySelectorAll('.student-row').forEach(r => r.classList.remove('selected'))
+  row.classList.add('selected')
+  document.getElementById('student-detail').innerHTML = `
+    <div style="font-size:14px;font-weight:600;margin-bottom:14px;">${student.name}</div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:var(--slate);">Student No.</span>
+        <span>${student.studentNumber}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:var(--slate);">Overall score</span>
+        <span style="font-weight:600;">${student.overallScore}%</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:var(--slate);">Seat</span>
+        <span>${student.seatNumber || 'N/A'}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:var(--slate);">Idle time</span>
+        <span>${student.status === 'OFFLINE' ? 'Offline' : (student.idleMins !== null ? student.idleMins + ' min' : 'Active now')}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:var(--slate);">Hints used</span>
+        <span>${student.hintsUsed}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:var(--slate);">Help requested</span>
+        <span style="color:${student.helpRequested ? 'var(--red)' : 'var(--green)'};">
+          ${student.helpRequested ? 'Yes ⚠' : 'No'}
+        </span>
+      </div>
+    </div>
+    ${student.helpRequested ? `
+      <button class="btn btn-primary btn-sm"
+        style="margin-top:12px;width:100%;justify-content:center;"
+        onclick="dismissHelp(${student.studentId})">
+        Dismiss Help Request
+      </button>` : ''}
+    <div style="margin-top:14px;font-size:12px;font-weight:600;color:var(--slate);margin-bottom:8px;">
+      Submissions
+    </div>
+    ${student.submissions.length > 0
+      ? student.submissions.map(s => `
+          <div style="display:flex;justify-content:space-between;padding:8px 0;
+            border-bottom:1px solid var(--border);font-size:12px;">
+            <span>${s.exerciseTitle}</span>
+            <span style="font-weight:600;color:${s.score >= 70 ? 'var(--green)' : 'var(--amber)'};">
+              ${s.score !== null ? s.score + '%' : '—'}
+            </span>
+          </div>`).join('')
+      : '<div style="font-size:12px;color:var(--slate);">No submissions yet.</div>'}`
+}
+
+async function dismissHelp(studentId) {
+  try {
+    // PATCH /api/progress/help/:studentId/dismiss
+    await apiCall(`/progress/help/${studentId}/dismiss`, 'PATCH', { courseId: currentCourseId })
+    await loadLiveMonitor()
+    document.getElementById('student-detail').innerHTML =
+      '<div style="text-align:center;color:var(--slate);font-size:13px;padding:20px 0;">Help request dismissed.</div>'
+  } catch (err) {
+    alert('Failed to dismiss: ' + err.message)
+  }
+}
+
+// ============================================================ SESSION EXERCISES ============================================================
+async function goToSession5Exercises(courseId) {
+  currentCourseId = courseId
+  await loadTutorExercises(courseId)
+  showTutorView('session5-exercises', document.querySelectorAll('#page-tutor .nav-item')[1])
+}
+
+async function loadTutorExercises(courseId) {
+  try {
+    // GET /api/exercises/course/:courseId
+    const exercises = await apiCall(`/exercises/course/${courseId}`)
+    const container  = document.getElementById('t-exercise-list')
+
+    container.innerHTML = exercises.length > 0
+      ? exercises.map(ex => `
+          <div class="ex-list-row" onclick="showExerciseDetail(${ex.id})">
+            <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;">
+              <div style="width:32px;height:32px;border-radius:8px;background:var(--surface);
+                display:flex;align-items:center;justify-content:center;
+                font-size:13px;font-weight:600;color:var(--slate);flex-shrink:0;">
+                ${ex.orderIndex + 1}
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+                  <span style="font-size:13px;font-weight:600;">${ex.title}</span>
+                  ${exStatusBadge(ex.status)}
+                </div>
+                <div style="font-size:12px;color:var(--slate);">${ex.description}</div>
+              </div>
+            </div>
+            <svg width="14" height="14" fill="none" stroke="var(--slate)" stroke-width="2"
+              viewBox="0 0 24 24" style="flex-shrink:0;">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </div>`).join('')
+      : '<div style="padding:20px;text-align:center;color:var(--slate);">No exercises found.</div>'
+  } catch (err) {
+    console.error('Failed to load exercises:', err)
+  }
+}
+
+async function showExerciseDetail(exerciseId) {
+  try {
+    // GET /api/exercises/:id
+    const ex = await apiCall(`/exercises/${exerciseId}`)
+    // GET /api/analytics/course/:courseId
+    const analyticsData = await apiCall(`/analytics/course/${currentCourseId}`)
+    const exStats = analyticsData.exerciseStats.find(e => e.exerciseId === exerciseId) || {}
+    // GET /api/submissions/exercise/:exerciseId
+    const submissions = await apiCall(`/submissions/exercise/${exerciseId}`)
+
+    document.getElementById('tv-exercise-detail-content').innerHTML = `
+      <div class="card">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;
+          margin-bottom:16px;gap:12px;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+              <span style="font-size:12px;color:var(--slate);">Exercise ${ex.orderIndex + 1}</span>
+              ${exStatusBadge(ex.status)}
+            </div>
+            <div style="font-size:18px;font-weight:700;margin-bottom:4px;">${ex.title}</div>
+            <div style="font-size:13px;color:var(--slate);">${ex.description}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <div style="font-size:28px;font-weight:700;color:var(--navy);">
+              ${exStats.avgScore || 0}%
+            </div>
+            <div style="font-size:11px;color:var(--slate);">avg score</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px;">
+          <div style="background:var(--surface);border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:11px;color:var(--slate);margin-bottom:4px;">Completed</div>
+            <div style="font-size:20px;font-weight:700;">${exStats.completedCount || 0}</div>
+          </div>
+          <div style="background:var(--surface);border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:11px;color:var(--slate);margin-bottom:4px;">Hints Used</div>
+            <div style="font-size:20px;font-weight:700;">${exStats.totalHintsUsed || 0}</div>
+          </div>
+          <div style="background:var(--surface);border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:11px;color:var(--slate);margin-bottom:4px;">Submissions</div>
+            <div style="font-size:20px;font-weight:700;">${exStats.totalSubmissions || 0}</div>
+          </div>
+        </div>
+        ${ex.starterCode ? `
+        <div style="border-top:1px solid var(--border);padding-top:16px;margin-bottom:16px;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:12px;">Starter Code</div>
+          <div class="code-block">${escHtml(ex.starterCode)}</div>
+        </div>` : ''}
+        ${submissions.length > 0 ? `
+        <div style="border-top:1px solid var(--border);padding-top:16px;margin-bottom:16px;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:12px;">
+            Student Submissions (${submissions.length})
+          </div>
+          ${submissions.map(s => `
+            <div style="display:flex;justify-content:space-between;align-items:center;
+              padding:10px 0;border-bottom:1px solid var(--border);">
+              <div>
+                <div style="font-size:13px;font-weight:500;">${s.student.user.name}</div>
+                <div style="font-size:11px;color:var(--slate);">
+                  ${s.student.studentNumber} · Attempts: ${s.attemptCount}
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-weight:600;color:${
+                  s.score === null ? 'var(--slate)' :
+                  s.score >= 70 ? 'var(--green)' : 'var(--amber)'
+                };">${s.score !== null ? s.score + '%' : 'Ungraded'}</span>
+                ${s.score === null ? `
+                  <button class="btn btn-primary btn-sm"
+                    onclick="gradeSubmission(${s.id})">Grade</button>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>` : ''}
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary btn-sm"
+            onclick="updateExerciseStatus(${ex.id}, 'ACTIVE')">Activate</button>
+          <button class="btn btn-secondary btn-sm"
+            onclick="updateExerciseStatus(${ex.id}, 'LOCKED')">Lock</button>
+          <button class="btn btn-secondary btn-sm"
+            onclick="updateExerciseStatus(${ex.id}, 'COMPLETE')">Mark Complete</button>
+        </div>
+      </div>`
+
+    showTutorView('exercise-detail', null)
+  } catch (err) {
+    console.error('Failed to load exercise detail:', err)
+  }
+}
+
+async function gradeSubmission(submissionId) {
+  try {
+    // Fetch the full submission
+    const submission = await apiCall(`/submissions/${submissionId}`)
+
+    if (!submission) {
+      alert("Submission not found");
+      return;
+    }
+
+    // Use submissionText as the source of the student's code
+    const studentCode = submission.submissionText || 
+                       submission.code || 
+                       submission.answer || 
+                       "No code submitted";
+
+    const studentName = submission.student?.user?.name || 'Unknown Student';
+
+    // Show the code in prompt (you can improve this to a modal later)
+    const scoreInput = prompt(`
+Student: ${studentName}
+Exercise: ${submission.exercise?.title || 'Unknown'}
+
+=== STUDENT SUBMITTED CODE ===
+${studentCode}
+===============================
+
+Enter score (0-100):`, submission.score || '');
+
+    if (scoreInput === null) return; // Cancelled
+
+    const score = parseInt(scoreInput);
+    if (isNaN(score) || score < 0 || score > 100) {
+      alert("Score must be between 0 and 100");
+      return;
+    }
+
+    const feedback = prompt("Enter feedback for the student (optional):", submission.feedback || '');
+
+    // Send grade to backend
+    await apiCall(`/submissions/${submissionId}/grade`, 'PATCH', {
+      score: score,
+      feedback: feedback || ''
+    });
+
+    alert('Submission graded successfully!');
+
+    // Refresh current view
+    const refreshBtn = document.querySelector('#tv-exercise-detail button[onclick*="showExerciseDetail"]');
+    if (refreshBtn) refreshBtn.click();
+
+  } catch (err) {
+    console.error(err);
+    alert('Failed to load submission: ' + (err.message || err));
+  }
+}
+
+async function updateExerciseStatus(exerciseId, status) {
+  try {
+    // PATCH /api/exercises/:id/status
+    await apiCall(`/exercises/${exerciseId}/status`, 'PATCH', { status })
+    alert(`Exercise status updated to ${status}`)
+    await loadTutorExercises(currentCourseId)
+    showTutorView('session5-exercises', null)
+  } catch (err) {
+    alert('Failed to update: ' + err.message)
+  }
+}
+
+// ============================================================ EXERCISE MANAGEMENT ============================================================
+async function loadExerciseManagement() {
+  try {
+    // GET /api/courses
+    const courses = await apiCall('/courses')
+    if (!courses.length) return
+
+    const targetCourse = courses.find(c => c.status === 'LIVE') || courses[0]
+    currentCourseId = targetCourse.id
+
+    // GET /api/exercises/course/:courseId
+    const exercises = await apiCall(`/exercises/course/${targetCourse.id}`)
+    const tbody = document.querySelector('#tv-exercises table tbody')
+
+    tbody.innerHTML = exercises.length > 0
+      ? exercises.map(ex => `
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:12px 0;font-weight:500;">${ex.title}</td>
+            <td><span class="badge badge-blue">${ex.exerciseType}</span></td>
+            <td><span class="badge badge-${
+              ex.difficulty === 'Easy'   ? 'green' :
+              ex.difficulty === 'Medium' ? 'amber' : 'red'
+            }">${ex.difficulty}</span></td>
+            <td style="padding:12px 0;color:var(--slate);">—</td>
+            <td style="padding:12px 0;">—</td>
+            <td style="padding:12px 0;">
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-secondary btn-sm"
+                  onclick="showExerciseDetail(${ex.id})">View</button>
+                <button class="btn btn-secondary btn-sm"
+                  onclick="updateExerciseStatus(${ex.id}, 'ACTIVE')">Activate</button>
+              </div>
+            </td>
+          </tr>`).join('')
+      : `<tr><td colspan="6"
+           style="padding:20px;text-align:center;color:var(--slate);">
+           No exercises yet. Click "New Exercise" to create one.
+         </td></tr>`
+  } catch (err) {
+    console.error('Failed to load exercises:', err)
+  }
+}
+
+async function saveExercise() {
+  const title       = document.querySelector('#exercise-form input[placeholder="e.g., For Loop Basics"]').value
+  const type        = document.querySelector('#exercise-form select:nth-of-type(1)').value
+  const difficulty  = document.querySelector('#exercise-form select:nth-of-type(2)').value
+  const description = document.querySelector('#exercise-form textarea').value
+
+  if (!title || !description) { alert('Title and description are required'); return }
+
+  try {
+    const courses = await apiCall('/courses')
+    if (!courses.length) { alert('No courses found'); return }
+
+    const targetCourse = courses.find(c => c.status === 'LIVE') || courses[0]
+
+    // POST /api/exercises
+    await apiCall('/exercises', 'POST', {
+      courseId:     targetCourse.id,
+      title,
+      description,
+      difficulty,
+      exerciseType: type === 'Live Coding' ? 'CODING' : 'MCQ',
+      orderIndex:   0
+    })
+
+    document.getElementById('exercise-form').classList.add('hidden')
+    await loadExerciseManagement()
+    alert('Exercise created successfully!')
+  } catch (err) {
+    alert('Failed to create exercise: ' + err.message)
+  }
+}
+
+function showNewExercise() {
+  document.getElementById('exercise-form').classList.remove('hidden')
+  document.getElementById('exercise-form').scrollIntoView({ behavior: 'smooth' })
+}
+
+// ============================================================ STUDENT ANALYTICS ============================================================
+async function loadStudentAnalytics() {
+  try {
+    const courses = await apiCall('/courses')
+    if (!courses.length) return
+
+    const targetCourse = courses.find(c => c.status === 'LIVE') || courses[0]
+    currentCourseId = targetCourse.id
+
+    const monitor = await apiCall(`/progress/course/${targetCourse.id}`)
+    const studentList = document.getElementById('student-list')
+
+    studentList.innerHTML = monitor.students.length > 0
+      ? monitor.students.map(s => {
+
+          // Determine badge and color based on idle time
+          let badgeClass = 'teal';
+          let badgeText = 'ON TRACK';
+
+          if (s.status === 'OFFLINE') {
+            badgeClass = 'slate';
+            badgeText = 'OFFLINE';
+          } else if (s.status === 'STRUGGLING') {
+            badgeClass = 'red';
+            badgeText = 'STRUGGLING';
+          } else if (s.status === 'AHEAD') {
+            badgeClass = 'green';
+            badgeText = 'AHEAD';
+          }
+
+          return `
+            <button onclick="viewStudentDetail(${s.studentId})"
+              style="display:flex;align-items:center;justify-content:space-between;
+                padding:10px;border-radius:8px;border:1.5px solid var(--border);
+                cursor:pointer;text-align:left;background:white;width:100%;
+                margin-bottom:4px;"
+              onmouseover="this.style.borderColor='var(--teal)'"
+              onmouseout="this.style.borderColor='var(--border)'">
+              <div>
+                <div style="font-size:13px;font-weight:500;">${s.name}</div>
+                <div style="font-size:11px;color:var(--slate);">${s.studentNumber}</div>
+              </div>
+              <span class="badge badge-${badgeClass}">${badgeText}</span>
+            </button>`;
+        }).join('')
+      : '<p style="font-size:13px;color:var(--slate);">No students enrolled yet.</p>'
+  } catch (err) {
+    console.error('Failed to load analytics:', err)
+  }
+}
+
+async function viewStudentDetail(studentId) {
+  try {
+    // GET /api/analytics/student/:studentId
+    const data = await apiCall(`/analytics/student/${studentId}`)
+    document.getElementById('student-analytics-detail').innerHTML = `
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <div>
+            <div style="font-size:18px;font-weight:700;">${data.student.name}</div>
+            <div style="font-size:13px;color:var(--slate);">
+              ${data.student.studentNumber}
+              ${data.student.seatNumber ? `· Seat ${data.student.seatNumber}` : ''}
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:24px;font-weight:700;color:var(--navy);">
+              ${data.overview.avgScore}%
+            </div>
+            <div style="font-size:11px;color:var(--slate);">avg score</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;">
+          <div style="background:var(--surface);border-radius:8px;padding:10px;text-align:center;">
+            <div style="font-size:11px;color:var(--slate);">Submissions</div>
+            <div style="font-size:18px;font-weight:700;">${data.overview.totalSubmissions}</div>
+          </div>
+          <div style="background:var(--surface);border-radius:8px;padding:10px;text-align:center;">
+            <div style="font-size:11px;color:var(--slate);">Hints Used</div>
+            <div style="font-size:18px;font-weight:700;">${data.overview.totalHintsUsed}</div>
+          </div>
+          <div style="background:var(--surface);border-radius:8px;padding:10px;text-align:center;">
+            <div style="font-size:11px;color:var(--slate);">Completed</div>
+            <div style="font-size:18px;font-weight:700;">${data.overview.completedExercises}</div>
+          </div>
+        </div>
+        ${data.strugglingSignals.length > 0 ? `
+        <div style="margin-bottom:16px;">
+          <div style="font-size:12px;font-weight:600;color:var(--red);margin-bottom:8px;">
+            Struggling Signals
+          </div>
+          ${data.strugglingSignals.map(s => `
+            <div style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--border);">
+              ⚠ ${s}
+            </div>`).join('')}
+        </div>` : ''}
+        <div>
+          <div style="font-size:12px;font-weight:600;color:var(--slate);margin-bottom:8px;">
+            Submissions
+          </div>
+          ${data.submissions.length > 0
+            ? data.submissions.map(s => `
+                <div style="display:flex;justify-content:space-between;padding:8px 0;
+                  border-bottom:1px solid var(--border);font-size:13px;">
+                  <span>${s.exerciseTitle}</span>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="font-weight:600;color:${
+                      s.score === null ? 'var(--slate)' :
+                      s.score >= 70 ? 'var(--green)' : 'var(--amber)'
+                    };">${s.score !== null ? s.score + '%' : '—'}</span>
+                    <span style="font-size:11px;color:var(--slate);">
+                      ${s.attemptCount} attempt${s.attemptCount !== 1 ? 's' : ''}
+                    </span>
+                  </div>
+                </div>`).join('')
+            : '<div style="font-size:13px;color:var(--slate);">No submissions yet.</div>'}
+        </div>
+      </div>`
+  } catch (err) {
+    console.error('Failed to load student detail:', err)
+  }
+}
+
+// ============================================================ TEACHING PLAN ============================================================
+async function loadTeachingPlanContext() {
+  try {
+    // GET /api/courses
+    const courses = await apiCall('/courses')
+    const targetCourse = courses.find(c => c.status === 'LIVE') || courses[0]
+    if (!targetCourse) return
+
+    currentCourseId = targetCourse.id
+
+    // GET /api/analytics/course/:courseId
+    const data = await apiCall(`/analytics/course/${targetCourse.id}`)
+
+    // Update context pills with live data
+    const pills = document.querySelectorAll('#tv-teachingplan .context-pill')
+    if (pills[1]) pills[1].innerHTML = `
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10"/>
+      </svg>${data.overview.classAvgScore}% avg progress`
+    if (pills[2]) pills[2].innerHTML = `
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+      </svg>${data.overview.strugglingCount} struggling`
+  } catch (err) {
+    console.error('Failed to load teaching plan context:', err)
+  }
+}
+
+async function generateTeachingPlan() {
+  const btn        = document.getElementById('gen-btn')
+  const outputArea = document.getElementById('plan-output-area')
+
+  const focusAreas = []
+  if (document.getElementById('focus-loops').checked)      focusAreas.push('loop conditions and iteration')
+  if (document.getElementById('focus-functions').checked)  focusAreas.push('function definitions and return values')
+  if (document.getElementById('focus-types').checked)      focusAreas.push('data types and type conversion')
+  if (document.getElementById('focus-motivation').checked) focusAreas.push('student engagement and motivation')
+  if (document.getElementById('focus-advanced').checked)   focusAreas.push('differentiation for advanced students')
+
+  if (!currentCourseId) {
+    try {
+      const courses = await apiCall('/courses')
+      const target  = courses.find(c => c.status === 'LIVE') || courses[0]
+      if (!target) { alert('No course found'); return }
+      currentCourseId = target.id
+    } catch (err) {
+      alert('Failed to find course: ' + err.message)
+      return
+    }
+  }
+
+  btn.disabled = true
+  btn.innerHTML = `<span class="dot-anim"><span></span><span></span><span></span></span> Generating...`
+  outputArea.innerHTML = `
+    <div class="card" style="margin-bottom:16px;border:1.5px solid var(--purple);">
+      <div class="ai-thinking">
+        Analysing class data...
+        <span class="dot-anim"><span></span><span></span><span></span></span>
+      </div>
+    </div>`
+
+  try {
+    // POST /api/ai/teaching-plan
+    const data = await apiCall('/ai/teaching-plan', 'POST', {
+      courseId:   currentCourseId,
+      planType:   selectedPlanType,
+      focusAreas
+    })
+
+    outputArea.innerHTML = `
+      <div class="card" style="margin-bottom:16px;border:1.5px solid var(--purple);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <div style="font-size:14px;font-weight:700;color:var(--purple);">
+            AI-Generated Teaching Plan
+          </div>
+          <div style="font-size:11px;color:var(--slate);">
+            Generated ${new Date(data.generatedAt).toLocaleTimeString()}
+          </div>
+        </div>
+        <div class="ai-output">${formatPlanText(data.plan)}</div>
+      </div>`
+  } catch (err) {
+    outputArea.innerHTML = `
+      <div class="card" style="border:1.5px solid var(--red);">
+        <div class="alert alert-red" style="margin:0;">Failed: ${err.message}</div>
+      </div>`
+  }
+
+  btn.disabled = false
+  btn.innerHTML = `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+  </svg> Regenerate Plan`
+}
+
+function selectPlanType(type) {
+  selectedPlanType = type
+  ;['immediate', 'next', 'weekly'].forEach(t => {
+    const el = document.getElementById('plan-opt-' + t)
+    el.style.borderColor = t === type ? 'var(--purple)' : 'var(--border)'
+    el.style.background  = t === type ? 'var(--purple-pale)' : 'white'
+  })
+}
