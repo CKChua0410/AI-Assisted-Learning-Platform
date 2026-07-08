@@ -91,4 +91,10 @@ router.post('/login', async (req, res) => {
   }
 })
 
+const authMiddleware = require('../middleware/auth')
+
+router.post('/logout', authMiddleware(), async (req, res) => {
+  res.json({ message: 'Logged out successfully' })
+})
+
 module.exports = router
