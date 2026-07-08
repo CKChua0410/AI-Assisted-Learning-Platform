@@ -115,7 +115,7 @@ router.get('/student/:studentId', auth(['LECTURER']), async (req, res) => {
     // Struggling indicators
     const strugglingSignals = []
     if (hints.length >= 5) strugglingSignals.push(`Used ${hints.length} hints total`)
-    const failedExercises = submissions.filter(s => s.attemptCount >= 3)
+    const failedExercises = submissions.filter(s => s.attemptCount >= 3 && s.score < 70)
     if (failedExercises.length > 0) strugglingSignals.push(`${failedExercises.length} exercise(s) with 3+ attempts`)
     const lowScores = gradedSubmissions.filter(s => s.score < 50)
     if (lowScores.length > 0) strugglingSignals.push(`${lowScores.length} exercise(s) scored below 50%`)
