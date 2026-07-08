@@ -52,6 +52,49 @@ router.get('/', auth(), async (req, res) => {
   }
 })
 
+router.get('/code/:courseCode/summary', auth(['LECTURER']), async (req, res) => {
+  try {
+    const { courseCode } = req.params
+
+    const sessions = await prisma.course.findMany({
+      where: { courseCode },
+      select: { id: true }
+    })
+    const sessionIds = sessions.map(s => s.id)
+
+    if (sessionIds.length === 0) {
+      return res.json({ enrolledCount: 0, avgScore: 0, completed: 0, total: 0 })
+    }
+
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId: { in: sessionIds } },
+      select: { studentId: true },
+      distinct: ['studentId']
+    })
+
+    const doneCount = await prisma.course.count({
+      where: { courseCode, status: 'DONE' }
+    })
+
+    const submissions = await prisma.submission.findMany({
+      where: { exercise: { courseId: { in: sessionIds } } },
+      select: { score: true }
+    })
+    const avgScore = submissions.length > 0
+      ? Math.round(submissions.reduce((sum, s) => sum + (s.score || 0), 0) / submissions.length)
+      : 0
+
+    res.json({
+      enrolledCount: enrollments.length,
+      avgScore,
+      completed: doneCount,
+      total: sessionIds.length
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 router.get('/:id', auth(), async (req, res) => {
   try {
     const course = await prisma.course.findUnique({
