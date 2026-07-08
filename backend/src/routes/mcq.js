@@ -158,26 +158,27 @@ router.post('/submit', auth(['STUDENT']), async (req, res) => {
       })
     }
 
-    // Update session progress
+    const exerciseRecord = await prisma.exercise.findUnique({
+      where: { id: parseInt(exerciseId) }
+    })
+
     await prisma.sessionProgress.upsert({
       where: {
         studentId_courseId: {
           studentId: student.id,
-          courseId: (await prisma.exercise.findUnique({
-            where: { id: parseInt(exerciseId) }
-          })).courseId
+          courseId: exerciseRecord.courseId
         }
       },
       update: {
         lastActiveAt: new Date(),
+        isOnline: true,
         status: score >= 70 ? 'ON_TRACK' : 'STRUGGLING'
       },
       create: {
         studentId: student.id,
-        courseId: (await prisma.exercise.findUnique({
-          where: { id: parseInt(exerciseId) }
-        })).courseId,
+        courseId: exerciseRecord.courseId,
         lastActiveAt: new Date(),
+        isOnline: true,
         status: score >= 70 ? 'ON_TRACK' : 'STRUGGLING'
       }
     })
