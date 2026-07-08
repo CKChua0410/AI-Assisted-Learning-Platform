@@ -77,7 +77,7 @@ window.addEventListener('hashchange', () => {
   } else if (role === 'tutor') {
     const navMap = {
       dashboard: 0, sessions: 1, 'session5-exercises': 1,
-      'exercise-detail': 1, live: 1, exercises: 2, students: 3, teachingplan: 4
+      'exercise-detail': 1, live: 1,  students: 2, teachingplan: 3
     }
     const btn = document.querySelectorAll('#page-tutor .nav-item')[navMap[view]]
     showTutorView(view, btn || null)
@@ -124,3 +124,10 @@ window.runCode                = runCode
 window.viewFeedback           = viewFeedback
 window.gradeSubmission        = gradeSubmission
 window.pushRoute              = pushRoute
+window.showNewSession           = showNewSession
+window.saveSession              = saveSession
+window.suggestNextSessionNumber = suggestNextSessionNumber
+window.toggleExerciseTypeFields = toggleExerciseTypeFields
+window.addMcqOption             = addMcqOption
+window.toggleExerciseTypeFields = toggleExerciseTypeFields
+window.addMcqOption             = addMcqOption

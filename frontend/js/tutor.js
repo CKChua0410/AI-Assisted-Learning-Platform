@@ -54,6 +54,7 @@ async function loadTutorDashboard() {
       return
     }
     currentCourseId = liveCourse.id
+    let editingSessionId = null
 
     // GET /api/progress/course/:courseId
     const monitor = await apiCall(`/progress/course/${liveCourse.id}`)
@@ -478,24 +479,83 @@ async function updateExerciseStatus(exerciseId, status) {
 }
 
 // ============================================================ EXERCISE MANAGEMENT ============================================================
+function toggleExerciseTypeFields() {
+  const type = document.getElementById('ef-type').value
+  document.getElementById('ef-coding-fields').classList.toggle('hidden', type !== 'Live Coding')
+  document.getElementById('ef-mcq-fields').classList.toggle('hidden', type !== 'MCQ')
+  if (type === 'MCQ' && !document.getElementById('ef-options-list').children.length) {
+    addMcqOption()
+    addMcqOption()
+  }
+}
+
+function addMcqOption() {
+  const list = document.getElementById('ef-options-list')
+  const idx  = list.children.length
+  const row  = document.createElement('div')
+  row.style = 'display:flex;align-items:center;gap:8px;'
+  row.innerHTML = `
+    <input type="radio" name="ef-correct-option" ${idx === 0 ? 'checked' : ''} style="accent-color:var(--teal);"/>
+    <input type="text" placeholder="Option ${idx + 1}" class="ef-option-text" style="flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="this.parentElement.remove()">✕</button>`
+  list.appendChild(row)
+}
+
+function showNewExercise() {
+  document.getElementById('exercise-form').classList.remove('hidden')
+  document.getElementById('exercise-form').scrollIntoView({ behavior: 'smooth' })
+  toggleExerciseTypeFields()
+}
+
 async function saveExercise() {
-  const title       = document.querySelector('#exercise-form input[placeholder="e.g., For Loop Basics"]').value
-  const type        = document.querySelector('#exercise-form select:nth-of-type(1)').value
-  const difficulty  = document.querySelector('#exercise-form select:nth-of-type(2)').value
-  const description = document.querySelector('#exercise-form textarea').value
+  const title       = document.getElementById('ef-title').value.trim()
+  const type        = document.getElementById('ef-type').value
+  const difficulty  = document.getElementById('ef-difficulty').value
+  const description = document.getElementById('ef-description').value.trim()
 
   if (!title || !description) { alert('Title and description are required'); return }
   if (!currentCourseId) { alert('No session selected'); return }
 
+  const exerciseType = type === 'Live Coding' ? 'CODING' : 'MCQ'
+
+  let mcqPayload = null
+  if (exerciseType === 'MCQ') {
+    const questionText = document.getElementById('ef-questionText').value.trim()
+    const optionRows = [...document.querySelectorAll('#ef-options-list > div')]
+    const options = optionRows.map(row => ({
+      optionText: row.querySelector('.ef-option-text').value.trim(),
+      isCorrect: row.querySelector('input[type="radio"]').checked
+    }))
+
+    if (!questionText) { alert('Question text is required'); return }
+    if (options.some(o => !o.optionText)) { alert('All options need text'); return }
+    if (options.length < 2) { alert('Add at least 2 options'); return }
+    if (!options.some(o => o.isCorrect)) { alert('Select the correct answer'); return }
+
+    mcqPayload = { questions: [{ questionText, options, orderIndex: 0 }] }
+  }
+
+  const payload = {
+    courseId: currentCourseId,
+    title, description, difficulty, exerciseType,
+    orderIndex: 0
+  }
+
+  if (exerciseType === 'CODING') {
+    payload.starterCode    = document.getElementById('ef-starterCode').value || null
+    payload.expectedOutput = document.getElementById('ef-expectedOutput').value || null
+    payload.sampleSolution = document.getElementById('ef-sampleSolution').value || null
+  }
+
   try {
-    await apiCall('/exercises', 'POST', {
-      courseId:     currentCourseId,
-      title,
-      description,
-      difficulty,
-      exerciseType: type === 'Live Coding' ? 'CODING' : 'MCQ',
-      orderIndex:   0
-    })
+    const exercise = await apiCall('/exercises', 'POST', payload)
+
+    if (exerciseType === 'MCQ') {
+      await apiCall('/mcq/questions', 'POST', {
+        exerciseId: exercise.id,
+        questions: mcqPayload.questions
+      })
+    }
 
     document.getElementById('exercise-form').classList.add('hidden')
     await loadTutorExercises(currentCourseId)
@@ -503,11 +563,6 @@ async function saveExercise() {
   } catch (err) {
     alert('Failed to create exercise: ' + err.message)
   }
-}
-
-function showNewExercise() {
-  document.getElementById('exercise-form').classList.remove('hidden')
-  document.getElementById('exercise-form').scrollIntoView({ behavior: 'smooth' })
 }
 
 // ============================================================ STUDENT ANALYTICS ============================================================

@@ -77,7 +77,6 @@ async function renderSessionList(containerId, role) {
   container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--slate);">Loading sessions...</div>'
 
   try {
-    // GET /api/courses — returns array of Course objects
     const courses = await apiCall('/courses')
     if (!courses.length) {
       container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--slate);">No sessions found.</div>'
@@ -87,12 +86,14 @@ async function renderSessionList(containerId, role) {
     container.innerHTML = courses.map(s => {
       const isLive     = s.status === 'LIVE'
       const isUpcoming = s.status === 'UPCOMING'
-      const clickable  = !isUpcoming
-      const clickFn    = isLive || s.status === 'DONE'
-        ? (role === 'tutor'
-            ? `goToSession5Exercises(${s.id})`
-            : `loadStudentLab(${s.id})`)
-        : ''
+
+      // Tutors can enter any session (to prep exercises ahead of time);
+      // students can only enter LIVE or DONE sessions
+      const clickable = role === 'tutor' || !isUpcoming
+
+      const clickFn = role === 'tutor'
+        ? `goToSession5Exercises(${s.id})`
+        : (isLive || s.status === 'DONE' ? `loadStudentLab(${s.id})` : '')
 
       return `
         <div class="session-row ${isLive ? 'session-live' : ''} ${isUpcoming ? 'session-upcoming' : ''}"

@@ -616,7 +616,7 @@
 
       <!-- NEW: session creation form, hidden by default -->
       <div id="session-form" class="card hidden" style="margin-bottom:20px;border:1.5px solid var(--teal);">
-        <div class="card-title">Create New Lab Session</div>
+        <div id="session-form-title" class="card-title">Create New Lab Session</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
           <div>
             <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Course Code</label>
@@ -733,30 +733,51 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
           <div>
             <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Title</label>
-            <input type="text" placeholder="e.g., For Loop Basics" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+            <input id="ef-title" type="text" placeholder="e.g., For Loop Basics" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
           </div>
           <div>
             <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Type</label>
-            <select style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:white;">
-              <option>Live Coding</option><option>MCQ</option>
+            <select id="ef-type" onchange="toggleExerciseTypeFields()" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:white;">
+              <option>Live Coding</option>
+              <option>MCQ</option>
             </select>
           </div>
           <div>
             <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Difficulty</label>
-            <select style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:white;">
+            <select id="ef-difficulty" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:white;">
               <option>Easy</option><option>Medium</option><option>Hard</option>
             </select>
-          </div>
-          <div>
-            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Time Limit (minutes)</label>
-            <input type="number" value="15" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
           </div>
         </div>
         <div style="margin-bottom:16px;">
           <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Description / Instructions</label>
-          <textarea rows="3" placeholder="Write the exercise instructions here..." style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;resize:vertical;"></textarea>
+          <textarea id="ef-description" rows="3" placeholder="Write the exercise instructions here..." style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;resize:vertical;"></textarea>
         </div>
-        <div style="display:flex;gap:10px;">
+
+        <div id="ef-coding-fields">
+          <div style="margin-bottom:16px;">
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Starter Code</label>
+            <textarea id="ef-starterCode" rows="4" placeholder="def solve():..." style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'DM Mono',monospace;outline:none;resize:vertical;"></textarea>
+          </div>
+          <div style="margin-bottom:16px;">
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Expected Output (for auto-grading)</label>
+            <input id="ef-expectedOutput" type="text" placeholder="e.g., 1 2 3 4 5" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'DM Mono',monospace;outline:none;"/>
+          </div>
+          <div style="margin-bottom:16px;">
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Sample Solution (optional, hidden from students)</label>
+            <textarea id="ef-sampleSolution" rows="4" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'DM Mono',monospace;outline:none;resize:vertical;"></textarea>
+          </div>
+        </div>
+
+        <div id="ef-mcq-fields" class="hidden">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Question</div>
+          <input id="ef-questionText" type="text" placeholder="e.g., What does this loop print?" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;margin-bottom:12px;"/>
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Options</div>
+          <div id="ef-options-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="addMcqOption()">+ Add Option</button>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:16px;">
           <button class="btn btn-primary btn-sm" onclick="saveExercise()">Save Exercise</button>
           <button class="btn btn-secondary btn-sm" onclick="document.getElementById('exercise-form').classList.add('hidden')">Cancel</button>
         </div>
