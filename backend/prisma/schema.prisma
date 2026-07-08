@@ -68,6 +68,7 @@ model Student {
   hints         HintLog[]
   progress      SessionProgress[]
   answers       Answer[]
+  enrollments   Enrollment[]
 }
 
 model Lecturer {
@@ -96,6 +97,7 @@ model Course {
   lecturer    Lecturer   @relation(fields: [lecturerId], references: [id])
   exercises   Exercise[]
   progress    SessionProgress[]
+  enrollments Enrollment[]
 }
 
 model Exercise {
@@ -196,11 +198,23 @@ model SessionProgress {
   idleMins       Int           @default(0)
   helpRequested  Boolean       @default(false)
   isOnline       Boolean       @default(false)
-  checkInAt      DateTime?
+  checkedInAt      DateTime?
   updatedAt      DateTime      @updatedAt
 
   student        Student @relation(fields: [studentId], references: [id])
   course         Course  @relation(fields: [courseId], references: [id])
+
+  @@unique([studentId, courseId])
+}
+
+model Enrollment {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  courseId   Int
+  enrolledAt DateTime @default(now())
+
+  student    Student  @relation(fields: [studentId], references: [id])
+  course     Course   @relation(fields: [courseId], references: [id])
 
   @@unique([studentId, courseId])
 }
