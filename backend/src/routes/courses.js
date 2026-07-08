@@ -4,9 +4,8 @@ const auth = require('../middleware/auth')
 
 const router = express.Router()
 
-// POST - create a course/session
 router.post('/', auth(['LECTURER']), async (req, res) => {
-  const { courseCode, courseName, semester, year, sessionDate, durationMins, topics, sessionNumber } = req.body
+  const { courseCode, courseName, semester, year, sessionDate, durationMins, topics, sessionNumber, status } = req.body
 
   if (!courseCode || !courseName || !semester || !year) {
     return res.status(400).json({ error: 'All fields are required' })
@@ -32,7 +31,7 @@ router.post('/', auth(['LECTURER']), async (req, res) => {
         durationMins: durationMins || 120,
         topics: topics || null,
         sessionNumber: sessionNumber || 1,
-        status: 'UPCOMING'
+        status: status || 'UPCOMING'
       }
     })
     res.status(201).json(course)
@@ -41,7 +40,6 @@ router.post('/', auth(['LECTURER']), async (req, res) => {
   }
 })
 
-// GET - all courses
 router.get('/', auth(), async (req, res) => {
   try {
     const courses = await prisma.course.findMany({
@@ -54,7 +52,6 @@ router.get('/', auth(), async (req, res) => {
   }
 })
 
-// GET - single course with exercises
 router.get('/:id', auth(), async (req, res) => {
   try {
     const course = await prisma.course.findUnique({
@@ -71,7 +68,6 @@ router.get('/:id', auth(), async (req, res) => {
   }
 })
 
-// PATCH - update session status (UPCOMING/LIVE/DONE)
 router.patch('/:id/status', auth(['LECTURER']), async (req, res) => {
   const { status } = req.body
   const validStatuses = ['UPCOMING', 'LIVE', 'DONE']
@@ -104,7 +100,6 @@ router.patch('/:id/status', auth(['LECTURER']), async (req, res) => {
   }
 })
 
-// PUT - update course details
 router.put('/:id', auth(['LECTURER']), async (req, res) => {
   const { courseCode, courseName, semester, year, sessionDate, durationMins, topics, sessionNumber } = req.body
   try {
@@ -140,7 +135,6 @@ router.put('/:id', auth(['LECTURER']), async (req, res) => {
   }
 })
 
-// DELETE - delete course
 router.delete('/:id', auth(['LECTURER']), async (req, res) => {
   try {
     const lecturer = await prisma.lecturer.findUnique({
