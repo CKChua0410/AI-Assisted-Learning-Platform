@@ -545,10 +545,6 @@
         Live Class Monitor
       </button>
       <button class="nav-item" 
-        onclick="showTutorView('exercises', this); pushRoute('exercises','tutor')">
-        Exercise Management
-      </button>
-      <button class="nav-item" 
         onclick="showTutorView('students', this); pushRoute('students','tutor')">
         Student Analytics
       </button>
@@ -709,10 +705,18 @@
             </div>
             <div class="page-subtitle">3 exercises · 48 students · 45 / 120 min elapsed</div>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="goToLiveMonitor()">
-            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-            Real-Time Monitor
-          </button>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="showNewExercise()">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              New Exercise
+            </button>
+            <button class="btn btn-primary btn-sm" onclick="goToLiveMonitor()">
+              <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              Real-Time Monitor
+            </button>
+          </div>
         </div>
       </div>
       <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
@@ -723,6 +727,39 @@
       <div class="card" style="margin-bottom:20px;">
         <div class="card-title">Exercises</div>
         <div id="t-exercise-list"></div>
+      </div>
+      <div id="exercise-form" class="card hidden" style="margin-bottom:20px;border:1.5px solid var(--teal);">
+        <div class="card-title">Create New Exercise</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Title</label>
+            <input type="text" placeholder="e.g., For Loop Basics" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Type</label>
+            <select style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:white;">
+              <option>Live Coding</option><option>MCQ</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Difficulty</label>
+            <select style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:white;">
+              <option>Easy</option><option>Medium</option><option>Hard</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Time Limit (minutes)</label>
+            <input type="number" value="15" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+        </div>
+        <div style="margin-bottom:16px;">
+          <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Description / Instructions</label>
+          <textarea rows="3" placeholder="Write the exercise instructions here..." style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;resize:vertical;"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-primary btn-sm" onclick="saveExercise()">Save Exercise</button>
+          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('exercise-form').classList.add('hidden')">Cancel</button>
+        </div>
       </div>
     </div>
 
@@ -766,15 +803,6 @@
           <div class="card" id="student-detail"><div class="card-title">Student Detail</div><div style="text-align:center;color:var(--slate);font-size:13px;padding:20px 0;">Click a student row to view their details</div></div>
         </div>
       </div>
-    </div>
-
-    <!-- Exercise Management -->
-    <div id="tv-exercises" class="hidden">
-      <div class="page-header"><div style="display:flex;align-items:center;justify-content:space-between;"><div><div class="page-title">Exercise Management</div><div class="page-subtitle">Create and manage MCQ and live coding exercises</div></div><button class="btn btn-primary" onclick="showNewExercise()"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New Exercise</button></div></div>
-      <div id="exercise-form" class="card hidden" style="margin-bottom:20px;border:1.5px solid var(--teal);"><div class="card-title">Create New Exercise</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;"><div><label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Title</label><input type="text" placeholder="e.g., For Loop Basics" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;" onfocus="this.style.borderColor='var(--teal)'" onblur="this.style.borderColor='var(--border)'"/></div><div><label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Type</label><select style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:white;"><option>Live Coding</option><option>MCQ</option></select></div><div><label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Difficulty</label><select style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:white;"><option>Easy</option><option>Medium</option><option>Hard</option></select></div><div><label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Time Limit (minutes)</label><input type="number" value="15" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;" onfocus="this.style.borderColor='var(--teal)'" onblur="this.style.borderColor='var(--border)'"/></div></div><div style="margin-bottom:16px;"><label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Description / Instructions</label><textarea rows="3" placeholder="Write the exercise instructions here..." style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;resize:vertical;" onfocus="this.style.borderColor='var(--teal)'" onblur="this.style.borderColor='var(--border)'"></textarea></div><div style="margin-bottom:16px;"><label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Expected Output (for auto-grading)</label><input type="text" placeholder="e.g., 1 2 3 4 5" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'DM Mono',monospace;outline:none;" onfocus="this.style.borderColor='var(--teal)'" onblur="this.style.borderColor='var(--border)'"/></div><div style="display:flex;gap:10px;"><button class="btn btn-primary btn-sm">Save Exercise</button><button class="btn btn-secondary btn-sm" onclick="document.getElementById('exercise-form').classList.add('hidden')">Cancel</button></div></div>
-      <div class="card"><div class="card-title">All Exercises</div><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:8px 0;font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:0.5px;">Exercise</th><th style="text-align:left;padding:8px 0;font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:0.5px;">Type</th><th style="text-align:left;padding:8px 0;font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:0.5px;">Difficulty</th><th style="text-align:left;padding:8px 0;font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:0.5px;">Avg Score</th><th style="text-align:left;padding:8px 0;font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:0.5px;">Submissions</th><th style="text-align:left;padding:8px 0;font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:0.5px;">Actions</th></tr></thead>
-      <tbody>        
-      </tbody></table></div>
     </div>
 
     <!-- Student Analytics -->

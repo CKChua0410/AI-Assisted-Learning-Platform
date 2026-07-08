@@ -7,7 +7,7 @@ function showTutorView(view, btn) {
 
   const views = [
     'tv-dashboard', 'tv-sessions', 'tv-session5-exercises',
-    'tv-exercise-detail', 'tv-live', 'tv-exercises',
+    'tv-exercise-detail', 'tv-live',
     'tv-students', 'tv-teachingplan'
   ]
   views.forEach(id => {
@@ -22,7 +22,6 @@ function showTutorView(view, btn) {
     'session5-exercises': 'tv-session5-exercises',
     'exercise-detail':    'tv-exercise-detail',
     live:                 'tv-live',
-    exercises:            'tv-exercises',
     students:             'tv-students',
     teachingplan:         'tv-teachingplan'
   }
@@ -40,7 +39,6 @@ function showTutorView(view, btn) {
   if (view === 'sessions')    {renderSessionList('t-session-list', 'tutor') 
                               loadTutorSessionStats()}
   if (view === 'live')        loadLiveMonitor()
-  if (view === 'exercises')   loadExerciseManagement()
   if (view === 'students')    loadStudentAnalytics()
   if (view === 'teachingplan') loadTeachingPlanContext()
 }
@@ -480,48 +478,6 @@ async function updateExerciseStatus(exerciseId, status) {
 }
 
 // ============================================================ EXERCISE MANAGEMENT ============================================================
-async function loadExerciseManagement() {
-  try {
-    // GET /api/courses
-    const courses = await apiCall('/courses')
-    if (!courses.length) return
-
-    const targetCourse = courses.find(c => c.status === 'LIVE') || courses[0]
-    currentCourseId = targetCourse.id
-
-    // GET /api/exercises/course/:courseId
-    const exercises = await apiCall(`/exercises/course/${targetCourse.id}`)
-    const tbody = document.querySelector('#tv-exercises table tbody')
-
-    tbody.innerHTML = exercises.length > 0
-      ? exercises.map(ex => `
-          <tr style="border-bottom:1px solid var(--border);">
-            <td style="padding:12px 0;font-weight:500;">${ex.title}</td>
-            <td><span class="badge badge-blue">${ex.exerciseType}</span></td>
-            <td><span class="badge badge-${
-              ex.difficulty === 'Easy'   ? 'green' :
-              ex.difficulty === 'Medium' ? 'amber' : 'red'
-            }">${ex.difficulty}</span></td>
-            <td style="padding:12px 0;color:var(--slate);">—</td>
-            <td style="padding:12px 0;">—</td>
-            <td style="padding:12px 0;">
-              <div style="display:flex;gap:6px;">
-                <button class="btn btn-secondary btn-sm"
-                  onclick="showExerciseDetail(${ex.id})">View</button>
-                <button class="btn btn-secondary btn-sm"
-                  onclick="updateExerciseStatus(${ex.id}, 'ACTIVE')">Activate</button>
-              </div>
-            </td>
-          </tr>`).join('')
-      : `<tr><td colspan="6"
-           style="padding:20px;text-align:center;color:var(--slate);">
-           No exercises yet. Click "New Exercise" to create one.
-         </td></tr>`
-  } catch (err) {
-    console.error('Failed to load exercises:', err)
-  }
-}
-
 async function saveExercise() {
   const title       = document.querySelector('#exercise-form input[placeholder="e.g., For Loop Basics"]').value
   const type        = document.querySelector('#exercise-form select:nth-of-type(1)').value
@@ -529,16 +485,11 @@ async function saveExercise() {
   const description = document.querySelector('#exercise-form textarea').value
 
   if (!title || !description) { alert('Title and description are required'); return }
+  if (!currentCourseId) { alert('No session selected'); return }
 
   try {
-    const courses = await apiCall('/courses')
-    if (!courses.length) { alert('No courses found'); return }
-
-    const targetCourse = courses.find(c => c.status === 'LIVE') || courses[0]
-
-    // POST /api/exercises
     await apiCall('/exercises', 'POST', {
-      courseId:     targetCourse.id,
+      courseId:     currentCourseId,
       title,
       description,
       difficulty,
@@ -547,7 +498,7 @@ async function saveExercise() {
     })
 
     document.getElementById('exercise-form').classList.add('hidden')
-    await loadExerciseManagement()
+    await loadTutorExercises(currentCourseId)
     alert('Exercise created successfully!')
   } catch (err) {
     alert('Failed to create exercise: ' + err.message)
@@ -783,11 +734,6 @@ function selectPlanType(type) {
     el.style.borderColor = t === type ? 'var(--purple)' : 'var(--border)'
     el.style.background  = t === type ? 'var(--purple-pale)' : 'white'
   })
-}
-
-function showNewSession() {
-  document.getElementById('session-form').classList.remove('hidden')
-  document.getElementById('session-form').scrollIntoView({ behavior: 'smooth' })
 }
 
 async function saveSession() {
