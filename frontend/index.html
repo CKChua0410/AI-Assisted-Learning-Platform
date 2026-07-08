@@ -601,13 +601,82 @@
     <div id="tv-sessions" class="hidden">
       <div class="page-header">
         <div style="display:flex;align-items:center;justify-content:space-between;">
-          <div><div class="page-title">CS101 — Lab Sessions</div><div class="page-subtitle">Semester 2, 2025/26 · 12 sessions total</div></div>
+          <div>
+            <div class="page-title">CS101 — Lab Sessions</div>
+            <div class="page-subtitle">Semester 2, 2025/26 · 12 sessions total</div>
+          </div>
           <div style="display:flex;gap:8px;">
-            <button class="btn btn-secondary btn-sm">Export Report</button>
-            <button class="btn btn-primary btn-sm" onclick="goToLiveMonitor()"><span class="pulse-dot" style="background:white;width:6px;height:6px;margin-right:2px;"></span> Live Session 5</button>
+            <button class="btn btn-secondary btn-sm" onclick="showNewSession()">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>New Session
+            </button>
+            <button class="btn btn-primary btn-sm" onclick="goToLiveMonitor()">
+              <span class="pulse-dot" style="background:white;width:6px;height:6px;margin-right:2px;"></span> Live Session 5
+            </button>
           </div>
         </div>
       </div>
+
+      <!-- NEW: session creation form, hidden by default -->
+      <div id="session-form" class="card hidden" style="margin-bottom:20px;border:1.5px solid var(--teal);">
+        <div class="card-title">Create New Lab Session</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Course Code</label>
+            <input id="ns-courseCode" type="text" value="CS101"
+            onblur="suggestNextSessionNumber()"
+            style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Course Name</label>
+            <input id="ns-courseName" type="text" placeholder="e.g., Intro to Python" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Session Number</label>
+            <input id="ns-sessionNumber" type="number" min="1" placeholder="e.g., 6" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Session Date</label>
+            <input id="ns-sessionDate" type="date" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Duration (minutes)</label>
+            <input id="ns-durationMins" type="number" value="120" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Semester</label>
+            <input id="ns-semester" type="text" value="Semester 2" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Year</label>
+            <input id="ns-year" type="number" value="2026" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+          </div>
+        </div>
+        <div style="margin-bottom:16px;">
+          <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Topics</label>
+          <input id="ns-topics" type="text" placeholder="e.g., while, for, conditionals" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:16px;margin-bottom:16px;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:10px;">Auto-Enroll Students</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Target Program</label>
+              <input id="ns-targetProgram" type="text" placeholder="e.g., BCS" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px;">Target Year</label>
+              <input id="ns-targetYear" type="number" placeholder="e.g., 3" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+            </div>
+          </div>
+          <p style="font-size:11px;color:var(--slate);margin-top:8px;">All students matching this program and year will be automatically enrolled in this session.</p>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-primary btn-sm" onclick="saveSession()">Create Session</button>
+          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('session-form').classList.add('hidden')">Cancel</button>
+        </div>
+      </div>
+
       <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);">
         <div class="stat-card"><div class="stat-value" id="t-sessions-completed">--</div>
         <div class="stat-label">Sessions completed</div>

@@ -5,7 +5,7 @@ const auth = require('../middleware/auth')
 const router = express.Router()
 
 router.post('/', auth(['LECTURER']), async (req, res) => {
-  const { courseCode, courseName, semester, year, sessionDate, durationMins, topics, sessionNumber, status } = req.body
+  const { courseCode, courseName, semester, year, sessionDate, durationMins, topics, sessionNumber, status, targetProgram, targetYear } = req.body
 
   if (!courseCode || !courseName || !semester || !year) {
     return res.status(400).json({ error: 'All fields are required' })
@@ -34,7 +34,28 @@ router.post('/', auth(['LECTURER']), async (req, res) => {
         status: status || 'UPCOMING'
       }
     })
-    res.status(201).json(course)
+
+    // Auto-enroll students matching program + year, if provided
+    let autoEnrolledCount = 0
+    if (targetProgram && targetYear) {
+      const matchingStudents = await prisma.student.findMany({
+        where: { program: targetProgram, year: parseInt(targetYear) },
+        select: { id: true }
+      })
+
+      if (matchingStudents.length > 0) {
+        await prisma.enrollment.createMany({
+          data: matchingStudents.map(s => ({
+            studentId: s.id,
+            courseId: course.id
+          })),
+          skipDuplicates: true
+        })
+        autoEnrolledCount = matchingStudents.length
+      }
+    }
+
+    res.status(201).json({ ...course, autoEnrolledCount })
   } catch (err) {
     res.status(400).json({ error: err.message })
   }

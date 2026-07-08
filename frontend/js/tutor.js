@@ -784,3 +784,72 @@ function selectPlanType(type) {
     el.style.background  = t === type ? 'var(--purple-pale)' : 'white'
   })
 }
+
+function showNewSession() {
+  document.getElementById('session-form').classList.remove('hidden')
+  document.getElementById('session-form').scrollIntoView({ behavior: 'smooth' })
+}
+
+async function saveSession() {
+  const courseCode      = document.getElementById('ns-courseCode').value.trim()
+  const courseName      = document.getElementById('ns-courseName').value.trim()
+  const sessionNumber   = parseInt(document.getElementById('ns-sessionNumber').value)
+  const sessionDate     = document.getElementById('ns-sessionDate').value
+  const durationMins    = parseInt(document.getElementById('ns-durationMins').value) || 120
+  const semester        = document.getElementById('ns-semester').value.trim()
+  const year            = parseInt(document.getElementById('ns-year').value)
+  const topics          = document.getElementById('ns-topics').value.trim()
+  const targetProgram   = document.getElementById('ns-targetProgram').value.trim()
+  const targetYear      = document.getElementById('ns-targetYear').value
+
+  if (!courseCode || !courseName || !semester || !year || !sessionNumber) {
+    alert('Course code, name, semester, year, and session number are required')
+    return
+  }
+
+  try {
+    const result = await apiCall('/courses', 'POST', {
+      courseCode,
+      courseName,
+      semester,
+      year,
+      sessionDate: sessionDate || null,
+      durationMins,
+      topics: topics || null,
+      sessionNumber,
+      status: 'UPCOMING',
+      targetProgram: targetProgram || null,
+      targetYear: targetYear || null
+    })
+
+    document.getElementById('session-form').classList.add('hidden')
+    alert(`Session created! ${result.autoEnrolledCount || 0} student(s) auto-enrolled.`)
+
+    await renderSessionList('t-session-list', 'tutor')
+    await loadTutorSessionStats()
+  } catch (err) {
+    alert('Failed to create session: ' + err.message)
+  }
+}
+
+async function showNewSession() {
+  document.getElementById('session-form').classList.remove('hidden')
+  document.getElementById('session-form').scrollIntoView({ behavior: 'smooth' })
+  await suggestNextSessionNumber()
+}
+
+async function suggestNextSessionNumber() {
+  const courseCode = document.getElementById('ns-courseCode').value.trim()
+  if (!courseCode) return
+
+  try {
+    const courses = await apiCall('/courses')
+    const matching = courses.filter(c => c.courseCode === courseCode)
+    const maxSessionNumber = matching.reduce(
+      (max, c) => Math.max(max, c.sessionNumber || 0), 0
+    )
+    document.getElementById('ns-sessionNumber').value = maxSessionNumber + 1
+  } catch (err) {
+    console.error('Failed to suggest session number:', err)
+  }
+}
