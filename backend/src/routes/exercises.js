@@ -123,3 +123,19 @@ router.delete('/:id', auth(['LECTURER']), async (req, res) => {
 })
 
 module.exports = router
+
+// routes/exercises.js
+router.delete('/:id', async (req, res) => {
+  const exerciseId = parseInt(req.params.id)
+  try {
+    await prisma.$transaction([
+      prisma.submission.deleteMany({ where: { exerciseId } }),
+      prisma.option.deleteMany({ where: { question: { exerciseId } } }),
+      prisma.question.deleteMany({ where: { exerciseId } }),
+      prisma.exercise.delete({ where: { id: exerciseId } })
+    ])
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete exercise' })
+  }
+})

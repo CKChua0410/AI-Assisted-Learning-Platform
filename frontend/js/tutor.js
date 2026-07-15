@@ -347,12 +347,14 @@ async function loadTutorExercises(courseId) {
                 <div style="font-size:12px;color:var(--slate);">${ex.description}</div>
               </div>
             </div>
-            <svg width="14" height="14" fill="none" stroke="var(--slate)" stroke-width="2"
-              viewBox="0 0 24 24" style="flex-shrink:0;">
-              <polyline points="9 18 15 12 9 6"/>
-            </svg>
-          </div>`).join('')
-      : '<div style="padding:20px;text-align:center;color:var(--slate);">No exercises found.</div>'
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button class="btn btn-secondary btn-sm" style="color:var(--red);"
+            onclick="deleteExercise(${ex.id}, event)">Delete</button>
+          <svg width="14" height="14" fill="none" stroke="var(--slate)" stroke-width="2"
+            viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>`).join('')
+  : '<div style="padding:20px;text-align:center;color:var(--slate);">No exercises found.</div>'
   } catch (err) {
     console.error('Failed to load exercises:', err)
   }
@@ -438,6 +440,8 @@ async function showExerciseDetail(exerciseId) {
             onclick="updateExerciseStatus(${ex.id}, 'LOCKED')">Lock</button>
           <button class="btn btn-secondary btn-sm"
             onclick="updateExerciseStatus(${ex.id}, 'COMPLETE')">Mark Complete</button>
+          <button class="btn btn-secondary btn-sm" style="color:var(--red);border-color:var(--red);"
+            onclick="deleteExercise(${ex.id}, null, true)">Delete Exercise</button>
         </div>
       </div>`
 
@@ -645,8 +649,13 @@ function addMcqOption(btnOrNull) {
   const row = document.createElement('div')
   row.style = 'display:flex;align-items:center;gap:8px;'
   row.innerHTML = `
-    <input type="radio" name="${radioName}" ${idx === 0 ? 'checked' : ''} style="accent-color:var(--teal);"/>
-    <input type="text" placeholder="Option ${idx + 1}" class="ef-option-text" style="flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
+    <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--slate);
+      white-space:nowrap;cursor:pointer;">
+      <input type="radio" name="${radioName}" ${idx === 0 ? 'checked' : ''} style="accent-color:var(--teal);"/>
+      Correct
+    </label>
+    <input type="text" placeholder="Option ${idx + 1}" class="ef-option-text"
+      style="flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
     <button type="button" class="btn btn-secondary btn-sm" onclick="this.parentElement.remove()">✕</button>`
   optionsList.appendChild(row)
 }
@@ -721,6 +730,20 @@ async function saveExercise() {
     alert('Exercise created successfully!')
   } catch (err) {
     alert('Failed to create exercise: ' + err.message)
+  }
+}
+
+async function deleteExercise(exerciseId, event, redirectToList = false) {
+  if (event) event.stopPropagation() // don't trigger the row's showExerciseDetail click
+  if (!confirm('Delete this exercise? This cannot be undone.')) return
+
+  try {
+    // DELETE /api/exercises/:id
+    await apiCall(`/exercises/${exerciseId}`, 'DELETE')
+    await loadTutorExercises(currentCourseId)
+    if (redirectToList) showTutorView('session5-exercises', null)
+  } catch (err) {
+    alert('Failed to delete exercise: ' + err.message)
   }
 }
 
