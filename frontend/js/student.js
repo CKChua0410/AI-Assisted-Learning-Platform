@@ -1,4 +1,5 @@
 let currentExerciseId = null
+const exerciseStartTimes = {}
 
 // ============================================================ STUDENT NAV ============================================================
 function showStudentView(view, btn) {
@@ -218,6 +219,8 @@ async function loadExercise(exerciseId, btn) {
     // GET /api/hints/:exerciseId
     const hintsData = await apiCall(`/hints/${exerciseId}`)
 
+    exerciseStartTimes[exerciseId] = Date.now()
+
     document.querySelectorAll('#sv-lab .tab').forEach(t => t.classList.remove('active'))
     if (btn) btn.classList.add('active')
 
@@ -337,12 +340,17 @@ async function submitCodingAnswer(exerciseId) {
   output.style.color = '#94a3b8'
   output.textContent = 'Submitting...'
 
+  const startTime = exerciseStartTimes[exerciseId]
+  const timeSpentMins = startTime
+    ? Math.max(1, Math.round((Date.now() - startTime) / 60000))
+    : null
+
   try {
     // POST /api/submissions
     const submission = await apiCall('/submissions', 'POST', {
       exerciseId,
       submissionText,
-      timeSpentMins: 5
+      timeSpentMins
     })
 
     output.style.color = '#86efac'
