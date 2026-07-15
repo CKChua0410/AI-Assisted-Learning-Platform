@@ -408,6 +408,20 @@ async function showExerciseDetail(exerciseId) {
           <div style="font-size:13px;font-weight:600;margin-bottom:12px;">Starter Code</div>
           <div class="code-block">${escHtml(ex.starterCode)}</div>
         </div>` : ''}
+        ${ex.exerciseType === 'MCQ' && ex.questions?.length ? `
+        <div style="border-top:1px solid var(--border);padding-top:16px;margin-bottom:16px;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:12px;">MCQ Questions</div>
+          ${ex.questions.map((q, i) => `
+            <div style="margin-bottom:14px;">
+              <div style="font-size:13px;font-weight:500;margin-bottom:6px;">${i + 1}. ${escHtml(q.questionText)}</div>
+              ${q.options.map(o => `
+                <div style="font-size:12px;padding:4px 8px;border-radius:6px;margin-bottom:4px;
+                  background:${o.isCorrect ? '#e6f7ee' : 'var(--surface)'};
+                  color:${o.isCorrect ? 'var(--green)' : 'inherit'};">
+                  ${o.isCorrect ? '✓ ' : ''}${escHtml(o.optionText)}
+                </div>`).join('')}
+            </div>`).join('')}
+        </div>` : ''}
         ${submissions.length > 0 ? `
         <div style="border-top:1px solid var(--border);padding-top:16px;margin-bottom:16px;">
           <div style="font-size:13px;font-weight:600;margin-bottom:12px;">

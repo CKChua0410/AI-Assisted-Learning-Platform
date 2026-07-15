@@ -47,12 +47,28 @@ router.get('/course/:courseId', auth(), async (req, res) => {
 router.get('/:id', auth(), async (req, res) => {
   try {
     const exercise = await prisma.exercise.findUnique({
-      where: { id: parseInt(req.params.id) }
+      where: { id: parseInt(req.params.id) },
+      include: {
+        questions: {
+          orderBy: { orderIndex: 'asc' },
+          include: {
+            options: {
+              orderBy: { orderIndex: 'asc' }
+            }
+          }
+        }
+      }
     })
     if (!exercise) return res.status(404).json({ error: 'Exercise not found' })
 
     if (req.user.role === 'STUDENT') {
       const { sampleSolution, ...safeExercise } = exercise
+      if (safeExercise.questions) {
+        safeExercise.questions = safeExercise.questions.map(q => ({
+          ...q,
+          options: q.options.map(({ isCorrect, ...opt }) => opt)
+        }))
+      }
       return res.json(safeExercise)
     }
 
