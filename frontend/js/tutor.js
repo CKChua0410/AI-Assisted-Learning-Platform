@@ -46,45 +46,41 @@ function showTutorView(view, btn) {
 // ============================================================ TUTOR DASHBOARD ============================================================
 async function loadTutorDashboard() {
   try {
-    // GET /api/courses
     const courses = await apiCall('/courses')
     const liveCourse = courses.find(c => c.status === 'LIVE')
     if (!liveCourse) {
       console.warn('No live course found')
+      document.querySelector('#tv-dashboard .scroll-list').innerHTML =
+        '<div style="padding:12px 0;text-align:center;color:var(--slate);font-size:13px;">No live session right now.</div>'
+      document.getElementById('exercise-completion-overview').innerHTML =
+        '<div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">No live session right now.</div>'
       return
     }
     currentCourseId = liveCourse.id
-    let editingSessionId = null
 
-    // GET /api/progress/course/:courseId
     const monitor = await apiCall(`/progress/course/${liveCourse.id}`)
 
     const statCards = document.querySelectorAll('#tv-dashboard .stat-grid .stat-card')
-    statCards[0].querySelector('.stat-value').textContent = monitor.summary.total
+    statCards[0].querySelector('.stat-value').textContent = monitor.summary.present
+    statCards[0].querySelector('.stat-change').textContent = `of ${monitor.summary.total} enrolled`
     statCards[1].querySelector('.stat-value').textContent = `${monitor.summary.avgScore}%`
     statCards[2].querySelector('.stat-value').textContent = monitor.summary.struggling
     statCards[3].querySelector('.stat-value').textContent = monitor.summary.helpRequested
 
-    // Inside loadTutorDashboard()
     const activityContainer = document.querySelector('#tv-dashboard .scroll-list')
-
     if (activityContainer && monitor.students.length > 0) {
       activityContainer.innerHTML = monitor.students.slice(0, 4).map(s => {
-        
-        const isOffline = s.status === 'OFFLINE';
-        const isStruggling = s.status === 'STRUGGLING';
-
+        const isOffline = s.status === 'OFFLINE'
+        const isStruggling = s.status === 'STRUGGLING'
         const statusText = isOffline
           ? 'Offline'
           : isStruggling
             ? (s.idleMins !== null && s.idleMins >= 5
                 ? `Struggling · ${s.idleMins} min idle`
                 : `Struggling · Score: ${s.overallScore || 0}%`)
-            : `On track · Score: ${s.overallScore || 0}%`;
-
-        const badgeText = isOffline ? 'OFFLINE' : isStruggling ? 'STRUGGLING' : 'ON TRACK';
-        const badgeColor = isOffline ? 'slate' : isStruggling ? 'red' : 'teal';
-
+            : `On track · Score: ${s.overallScore || 0}%`
+        const badgeText = isOffline ? 'OFFLINE' : isStruggling ? 'STRUGGLING' : 'ON TRACK'
+        const badgeColor = isOffline ? 'slate' : isStruggling ? 'red' : 'teal'
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;
             padding:10px 0;border-bottom:1px solid var(--border);">
@@ -95,12 +91,15 @@ async function loadTutorDashboard() {
               </div>
             </div>
             <span class="badge badge-${badgeColor}">${badgeText}</span>
-          </div>`;
-      }).join('');
+          </div>`
+      }).join('')
+    } else if (activityContainer) {
+      activityContainer.innerHTML =
+        '<div style="padding:12px 0;text-align:center;color:var(--slate);font-size:13px;">No student activity yet.</div>'
     }
+
     const helpRequestsContainer = document.querySelector('#tv-dashboard .help-requests-list')
     const helpStudents = monitor.students.filter(s => s.helpRequested)
-
     if (helpRequestsContainer) {
       helpRequestsContainer.innerHTML = helpStudents.length > 0
         ? helpStudents.map(s => `
@@ -114,8 +113,42 @@ async function loadTutorDashboard() {
             </div>`).join('')
         : '<div style="font-size:13px;color:var(--slate);padding:8px 0;">No pending help requests.</div>'
     }
+
+    await loadExerciseCompletionOverview(liveCourse.id, monitor.summary.present)
+
   } catch (err) {
     console.error('Failed to load tutor dashboard:', err)
+  }
+}
+
+async function loadExerciseCompletionOverview(courseId, totalPresent) {
+  const container = document.getElementById('exercise-completion-overview')
+  if (!container) return
+
+  try {
+    const analyticsData = await apiCall(`/analytics/course/${courseId}`)
+    const exerciseStats = analyticsData.exerciseStats || []
+
+    container.innerHTML = exerciseStats.length > 0
+      ? exerciseStats.map((ex, i) => {
+          const completed = ex.completedCount || 0
+          const pct = totalPresent > 0 ? Math.round((completed / totalPresent) * 100) : 0
+          const color = pct >= 75 ? 'var(--green)' : pct >= 40 ? 'var(--amber)' : 'var(--slate)'
+          return `
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+                <span style="font-weight:500;">Exercise ${i + 1} — ${ex.title}</span>
+                <span style="color:${color};font-weight:600;">${completed} / ${totalPresent} students</span>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-bar" style="width:${pct}%;background:${color};"></div>
+              </div>
+            </div>`
+        }).join('')
+      : '<div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">No exercises yet.</div>'
+  } catch (err) {
+    console.error('Failed to load exercise completion overview:', err)
+    container.innerHTML = '<div style="text-align:center;color:var(--red);font-size:13px;padding:12px 0;">Failed to load data.</div>'
   }
 }
 
@@ -556,22 +589,66 @@ function toggleExerciseTypeFields() {
   const type = document.getElementById('ef-type').value
   document.getElementById('ef-coding-fields').classList.toggle('hidden', type !== 'Live Coding')
   document.getElementById('ef-mcq-fields').classList.toggle('hidden', type !== 'MCQ')
-  if (type === 'MCQ' && !document.getElementById('ef-options-list').children.length) {
-    addMcqOption()
-    addMcqOption()
+  if (type === 'MCQ' && !document.getElementById('ef-questions-list').children.length) {
+    addMcqQuestion()
   }
 }
 
-function addMcqOption() {
-  const list = document.getElementById('ef-options-list')
-  const idx  = list.children.length
-  const row  = document.createElement('div')
+function addMcqQuestion() {
+  const list = document.getElementById('ef-questions-list')
+  const qIdx = list.children.length
+  const block = document.createElement('div')
+  block.className = 'mcq-question-block'
+  block.dataset.qindex = qIdx
+  block.style = 'border:1.5px solid var(--border);border-radius:8px;padding:14px;'
+  block.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span style="font-size:13px;font-weight:600;">Question ${qIdx + 1}</span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="removeMcqQuestion(this)">Remove Question</button>
+    </div>
+    <input type="text" placeholder="e.g., What does this loop print?" class="ef-question-text"
+      style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;margin-bottom:12px;"/>
+    <div style="font-size:12px;font-weight:600;color:var(--slate);margin-bottom:8px;">Options</div>
+    <div class="ef-options-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="addMcqOption(this)">+ Add Option</button>
+  `
+  list.appendChild(block)
+  addMcqOption(block.querySelector('.ef-options-list').nextElementSibling ? null : null) // placeholder, replaced below
+  addMcqOption(block.querySelector('button[onclick^="addMcqOption"]'))
+  addMcqOption(block.querySelector('button[onclick^="addMcqOption"]'))
+  renumberQuestions()
+}
+
+function removeMcqQuestion(btn) {
+  btn.closest('.mcq-question-block').remove()
+  renumberQuestions()
+}
+
+function renumberQuestions() {
+  document.querySelectorAll('#ef-questions-list .mcq-question-block').forEach((block, i) => {
+    block.dataset.qindex = i
+    block.querySelector('span').textContent = `Question ${i + 1}`
+  })
+}
+
+// options now scoped to the question block that owns the clicked button
+function addMcqOption(btnOrNull) {
+  const optionsList = btnOrNull
+    ? btnOrNull.closest('.mcq-question-block').querySelector('.ef-options-list')
+    : document.querySelector('#ef-questions-list .mcq-question-block:last-child .ef-options-list')
+  if (!optionsList) return
+
+  const idx = optionsList.children.length
+  const qBlock = optionsList.closest('.mcq-question-block')
+  const radioName = `ef-correct-option-${qBlock.dataset.qindex}`
+
+  const row = document.createElement('div')
   row.style = 'display:flex;align-items:center;gap:8px;'
   row.innerHTML = `
-    <input type="radio" name="ef-correct-option" ${idx === 0 ? 'checked' : ''} style="accent-color:var(--teal);"/>
+    <input type="radio" name="${radioName}" ${idx === 0 ? 'checked' : ''} style="accent-color:var(--teal);"/>
     <input type="text" placeholder="Option ${idx + 1}" class="ef-option-text" style="flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;"/>
     <button type="button" class="btn btn-secondary btn-sm" onclick="this.parentElement.remove()">✕</button>`
-  list.appendChild(row)
+  optionsList.appendChild(row)
 }
 
 function showNewExercise() {
@@ -593,19 +670,28 @@ async function saveExercise() {
 
   let mcqPayload = null
   if (exerciseType === 'MCQ') {
-    const questionText = document.getElementById('ef-questionText').value.trim()
-    const optionRows = [...document.querySelectorAll('#ef-options-list > div')]
-    const options = optionRows.map(row => ({
-      optionText: row.querySelector('.ef-option-text').value.trim(),
-      isCorrect: row.querySelector('input[type="radio"]').checked
-    }))
+    const questionBlocks = [...document.querySelectorAll('#ef-questions-list .mcq-question-block')]
 
-    if (!questionText) { alert('Question text is required'); return }
-    if (options.some(o => !o.optionText)) { alert('All options need text'); return }
-    if (options.length < 2) { alert('Add at least 2 options'); return }
-    if (!options.some(o => o.isCorrect)) { alert('Select the correct answer'); return }
+    if (!questionBlocks.length) { alert('Add at least 1 question'); return }
 
-    mcqPayload = { questions: [{ questionText, options, orderIndex: 0 }] }
+    const questions = questionBlocks.map((block, i) => {
+      const questionText = block.querySelector('.ef-question-text').value.trim()
+      const optionRows = [...block.querySelectorAll('.ef-options-list > div')]
+      const options = optionRows.map(row => ({
+        optionText: row.querySelector('.ef-option-text').value.trim(),
+        isCorrect: row.querySelector('input[type="radio"]').checked
+      }))
+      return { questionText, options, orderIndex: i }
+    })
+
+    for (const q of questions) {
+      if (!q.questionText) { alert('Every question needs text'); return }
+      if (q.options.length < 2) { alert('Every question needs at least 2 options'); return }
+      if (q.options.some(o => !o.optionText)) { alert('All options need text'); return }
+      if (!q.options.some(o => o.isCorrect)) { alert('Select the correct answer for each question'); return }
+    }
+
+    mcqPayload = { questions }
   }
 
   const payload = {

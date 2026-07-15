@@ -568,30 +568,45 @@
     <div id="tv-dashboard">
       <div class="page-header">
         <div style="display:flex;align-items:center;justify-content:space-between;">
-          <div><div class="page-title">Welcome, <span id="t-greeting-name">Dr. Lim</span></div><div class="page-subtitle">Class overview · Tuesday, 20 May 2026</div></div>
-          <button class="btn btn-primary" onclick="showTutorView('sessions', document.querySelectorAll('#page-tutor .nav-item')[1])"><span class="pulse-dot" style="background:white;"></span> Go to Live Monitor</button>
+          <div>
+            <div class="page-title">Welcome, 
+              <span id="t-greeting-name">Dr. Lim</span>
+            </div>
+            <div class="page-subtitle">Class overview · Tuesday, 20 May 2026</div>
+          </div>
+          <button class="btn btn-primary" onclick="showTutorView('sessions', document.querySelectorAll('#page-tutor .nav-item')[1])">
+            <span class="pulse-dot" style="background:white;"></span> Go to Live Monitor</button>
         </div>
       </div>
       <div class="stat-grid">
-        <div class="stat-card"><div class="stat-icon" style="background:var(--blue-pale);"><svg fill="none" stroke="var(--blue)" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><div class="stat-value">48</div><div class="stat-label">Students Present</div><div class="stat-change" style="color:var(--slate);">of 52 enrolled</div></div>
-        <div class="stat-card"><div class="stat-icon" style="background:var(--teal-pale);"><svg fill="none" stroke="var(--teal)" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div><div class="stat-value">72%</div><div class="stat-label">Avg. Class Progress</div><div class="stat-change" style="color:var(--teal);">↑ +8% vs last session</div></div>
-        <div class="stat-card"><div class="stat-icon" style="background:var(--red-pale);"><svg fill="none" stroke="var(--red)" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></div><div class="stat-value">8</div><div class="stat-label">Struggling Students</div><div class="stat-change" style="color:var(--red);">Needs attention</div></div>
-        <div class="stat-card"><div class="stat-icon" style="background:var(--amber-pale);"><svg fill="none" stroke="var(--amber)" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div class="stat-value">3</div>
+        <div class="stat-card"><div class="stat-icon" style="background:var(--blue-pale);">
+          <svg fill="none" stroke="var(--blue)" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>
+          </svg>
+        </div>
+        <div class="stat-value">--</div>
+        <div class="stat-label">Students Present</div>
+        <div class="stat-change" style="color:var(--slate);">of -- enrolled</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:var(--teal-pale);"><svg fill="none" stroke="var(--teal)" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div><div class="stat-value">--</div><div class="stat-label">Avg. Class Progress</div><div class="stat-change" style="color:var(--slate);">--</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:var(--red-pale);"><svg fill="none" stroke="var(--red)" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></div><div class="stat-value">--</div><div class="stat-label">Struggling Students</div><div class="stat-change" style="color:var(--red);">Needs attention</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:var(--amber-pale);"><svg fill="none" stroke="var(--amber)" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div class="stat-value">--</div>
         <div class="stat-label">Help Requests</div><div class="help-requests-list"></div>
-        <div class="stat-change" style="color:var(--amber);">Pending response</div></div>
+        <div class="stat-change" style="color:var(--amber);">Pending response</div>
       </div>
+    </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
         <div class="card"><div class="card-title">AI Alerts — Action Required</div>
         <div class="alert alert-red"><div style="display:flex;justify-content:space-between;align-items:start;"><div><div style="font-size:12px;font-weight:700;color:var(--red);">URGENT</div><div style="font-size:13px;color:#991b1b;margin-top:3px;">Emma Wilson (Seat B08) stuck on Exercise 2 for 18 minutes. Infinite loop detected.</div></div><button class="btn btn-danger btn-sm" style="flex-shrink:0;margin-left:12px;">Assist</button></div></div><div class="alert alert-amber"><div style="display:flex;justify-content:space-between;align-items:start;"><div><div style="font-size:12px;font-weight:700;color:#92400e;">WARNING</div><div style="font-size:13px;color:#78350f;margin-top:3px;">8 students below 50% progress. Consider pausing for a quick review of loop conditions.</div></div><button class="btn btn-sm" style="background:var(--amber-pale);color:#92400e;flex-shrink:0;margin-left:12px;">Review</button></div></div><div class="alert alert-green"><div style="font-size:12px;font-weight:700;color:#166534;">INFO</div><div style="font-size:13px;color:#15803d;margin-top:3px;">Class average is 12% higher than last week. Strong performance on function definitions.</div></div></div>
         <div class="card"><div class="card-title">Recent Student Activity</div>
-        <div class="scroll-list" style="display:flex;flex-direction:column;gap:0;">
-          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);"><div>
-            <div style="font-size:13px;font-weight:500;">Sarah Chen</div><div style="font-size:12px;color:var(--slate);">Completed Exercise 2 · 2 min ago</div>
-          </div>
-          <span style="font-size:14px;font-weight:700;color:var(--green);">95%</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);"><div><div style="font-size:13px;font-weight:500;">James Lee</div><div style="font-size:12px;color:var(--slate);">Requested hint on Exercise 2 · 5 min ago</div></div><span class="badge badge-amber">Hint</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);"><div><div style="font-size:13px;font-weight:500;">Emma Wilson</div><div style="font-size:12px;color:var(--red);">Stuck — no progress for 18 min</div></div><span class="badge badge-red">Alert</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;"><div><div style="font-size:13px;font-weight:500;">Lisa Park</div><div style="font-size:12px;color:var(--slate);">Started Exercise 3 · 8 min ago</div></div><span class="badge badge-green">Ahead</span></div></div></div>
+        <div class="scroll-list" style="display:flex;flex-direction:column;gap:0;"></div></div></div>
+      <div class="card">
+        <div class="card-title">Exercise Completion Overview</div>
+        <div id="exercise-completion-overview" style="display:flex;flex-direction:column;gap:16px;">
+          <div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">Loading...</div>
+        </div>
       </div>
-      <div class="card"><div class="card-title">Exercise Completion Overview</div><div style="display:flex;flex-direction:column;gap:16px;"><div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span style="font-weight:500;">Exercise 1 — Define a Function</span><span style="color:var(--green);font-weight:600;">45 / 48 students</span></div><div class="progress-wrap"><div class="progress-bar" style="width:93%;background:var(--green);"></div></div></div><div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span style="font-weight:500;">Exercise 2 — While Loop</span><span style="color:var(--amber);font-weight:600;">28 / 48 students</span></div><div class="progress-wrap"><div class="progress-bar" style="width:58%;background:var(--amber);"></div></div></div><div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span style="font-weight:500;">Exercise 3 — Combined</span><span style="color:var(--slate);font-weight:600;">5 / 48 students</span></div><div class="progress-wrap"><div class="progress-bar" style="width:10%;background:var(--teal);"></div></div></div></div></div>
     </div>
+    
 
     <!-- ============ TUTOR: Lab Sessions List ============ -->
     <div id="tv-sessions" class="hidden">
@@ -773,11 +788,8 @@
         </div>
 
         <div id="ef-mcq-fields" class="hidden">
-          <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Question</div>
-          <input id="ef-questionText" type="text" placeholder="e.g., What does this loop print?" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;margin-bottom:12px;"/>
-          <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Options</div>
-          <div id="ef-options-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="addMcqOption()">+ Add Option</button>
+          <div id="ef-questions-list" style="display:flex;flex-direction:column;gap:16px;margin-bottom:12px;"></div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="addMcqQuestion()">+ Add Question</button>
         </div>
 
         <div style="display:flex;gap:10px;margin-top:16px;">
