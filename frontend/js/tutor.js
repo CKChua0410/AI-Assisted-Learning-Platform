@@ -717,10 +717,20 @@ async function saveExercise() {
     mcqPayload = { questions }
   }
 
+  if (!currentCourseId) { alert('No session selected'); return }
+
+  let nextOrderIndex = 0
+  try {
+    const existing = await apiCall(`/exercises/course/${currentCourseId}`)
+    nextOrderIndex = existing.length
+  } catch (err) {
+    console.warn('Could not determine order index, defaulting to 0:', err.message)
+  }
+
   const payload = {
     courseId: currentCourseId,
     title, description, difficulty, exerciseType,
-    orderIndex: 0
+    orderIndex: nextOrderIndex   
   }
 
   if (exerciseType === 'CODING') {
