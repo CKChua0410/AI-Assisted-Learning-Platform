@@ -2,6 +2,8 @@
 function showTutorView(view, btn) {
   console.log('showTutorView called:', view)
 
+  stopAllPolling()
+
   document.querySelectorAll('#page-tutor .nav-item').forEach(b => b.classList.remove('active'))
   if (btn) btn.classList.add('active')
 
@@ -38,7 +40,7 @@ function showTutorView(view, btn) {
   if (view === 'dashboard')   loadTutorDashboard()
   if (view === 'sessions')    {renderSessionList('t-session-list', 'tutor') 
                               loadTutorSessionStats()}
-  if (view === 'live')        loadLiveMonitor()
+  if (view === 'live')        startPolling('liveMonitor', loadLiveMonitor, 30000)
   if (view === 'students')    loadStudentAnalytics()
   if (view === 'teachingplan') loadTeachingPlanContext()
 }
@@ -230,8 +232,6 @@ async function loadLiveMonitor() {
           </div>`).join('')
       : '<div style="padding:20px;text-align:center;color:var(--slate);">No students in session yet.</div>'
 
-    // Auto-refresh every 30 seconds
-    setTimeout(loadLiveMonitor, 30000)
   } catch (err) {
     console.error('Failed to load monitor:', err)
   }
@@ -318,10 +318,70 @@ async function goToSession5Exercises(courseId) {
 
   const courses = await apiCall('/courses')
   const course = courses.find(c => c.id === courseId)
-  if (course) updateSessionStatusUI(course)   // renamed from updateGoLiveButton
+  if (course) updateSessionStatusUI(course)
 
   await loadTutorExercises(courseId)
   showTutorView('session5-exercises', document.querySelectorAll('#page-tutor .nav-item')[1])
+
+  startPolling('sessionSummary', async () => {
+    const freshCourses = await apiCall('/courses')
+    const freshCourse = freshCourses.find(c => c.id === courseId)
+    if (freshCourse) {
+      updateSessionStatusUI(freshCourse)
+      await loadSessionExerciseSummary(freshCourse)
+    }
+    await loadTutorExercises(courseId)
+  }, 20000)
+}
+
+async function loadSessionExerciseSummary(course) {
+  try {
+    const [exercises, monitor, analyticsData] = await Promise.all([
+      apiCall(`/exercises/course/${course.id}`),
+      apiCall(`/progress/course/${course.id}`),
+      apiCall(`/analytics/course/${course.id}`)
+    ])
+
+    const titleEl = document.getElementById('tv-session-title')
+    if (titleEl) titleEl.textContent = `${course.courseName} — Session ${course.sessionNumber} Exercises`
+
+    const elapsedMins = course.status === 'LIVE' && course.sessionDate
+      ? Math.max(0, Math.round((Date.now() - new Date(course.sessionDate).getTime()) / 60000))
+      : 0
+    const subtitleEl = document.getElementById('tv-session-subtitle')
+    if (subtitleEl) {
+      subtitleEl.textContent =
+        `${exercises.length} exercise${exercises.length !== 1 ? 's' : ''} · ` +
+        `${monitor.summary.total} students · ` +
+        `${elapsedMins} / ${course.durationMins} min elapsed`
+    }
+
+    const exerciseStats = analyticsData.exerciseStats || []
+    const totalStudents = monitor.summary.total || 1
+
+    const avgCompletion = exerciseStats.length > 0
+      ? Math.round(
+          exerciseStats.reduce((sum, ex) => sum + ((ex.completedCount || 0) / totalStudents), 0)
+          / exerciseStats.length * 100
+        )
+      : 0
+    const avgEl = document.getElementById('tv-session-avgcompletion')
+    if (avgEl) avgEl.textContent = `${avgCompletion}%`
+
+    const activeExercise = exercises.find(ex => ex.status === 'ACTIVE')
+    const activeStats = activeExercise
+      ? exerciseStats.find(e => e.exerciseId === activeExercise.id)
+      : null
+    const currentExEl = document.getElementById('tv-session-currentex')
+    if (currentExEl) currentExEl.textContent = activeStats ? `${activeStats.completedCount || 0}` : '--'
+
+    const totalHints = exerciseStats.reduce((sum, ex) => sum + (ex.totalHintsUsed || 0), 0)
+    const hintsEl = document.getElementById('tv-session-hintsused')
+    if (hintsEl) hintsEl.textContent = `${totalHints}`
+
+  } catch (err) {
+    console.error('Failed to load session exercise summary:', err)
+  }
 }
 
 async function loadTutorExercises(courseId) {
@@ -527,8 +587,7 @@ async function updateExerciseStatus(exerciseId, status) {
     // PATCH /api/exercises/:id/status
     await apiCall(`/exercises/${exerciseId}/status`, 'PATCH', { status })
     alert(`Exercise status updated to ${status}`)
-    await loadTutorExercises(currentCourseId)
-    showTutorView('session5-exercises', null)
+    await goToSession5Exercises(currentCourseId)
   } catch (err) {
     alert('Failed to update: ' + err.message)
   }
@@ -764,8 +823,11 @@ async function deleteExercise(exerciseId, event, redirectToList = false) {
   try {
     // DELETE /api/exercises/:id
     await apiCall(`/exercises/${exerciseId}`, 'DELETE')
-    await loadTutorExercises(currentCourseId)
-    if (redirectToList) showTutorView('session5-exercises', null)
+    if (redirectToList) {
+      await goToSession5Exercises(currentCourseId)   
+    } else {
+      await loadTutorExercises(currentCourseId)   
+    }
   } catch (err) {
     alert('Failed to delete exercise: ' + err.message)
   }

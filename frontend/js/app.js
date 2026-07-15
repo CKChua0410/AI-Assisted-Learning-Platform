@@ -94,6 +94,31 @@ document.addEventListener('DOMContentLoaded', () => {
   })
 })
 
+// ============================================================ POLLING UTILITY ============================================================
+const activePolls = {}   // { key: intervalId }
+
+function startPolling(key, fn, intervalMs) {
+  stopPolling(key)   // clear any existing poll with this key first
+  fn()                // run immediately, don't wait for the first interval
+  console.log(`[poll] started: ${key} (every ${intervalMs}ms)`)
+  activePolls[key] = setInterval(() => {
+    if (document.hidden) return   // skip polling while the tab isn't visible
+    fn()
+  }, intervalMs)
+}
+
+function stopPolling(key) {
+  if (activePolls[key]) {
+    clearInterval(activePolls[key])
+    delete activePolls[key]
+    console.log(`[poll] stopped: ${key}`)
+  }
+}
+
+function stopAllPolling() {
+  Object.keys(activePolls).forEach(stopPolling)
+}
+
 // ============================================================ GLOBAL EXPORTS ============================================================
 window.loadStudentLab         = loadStudentLab
 window.goToSession5Exercises  = goToSession5Exercises

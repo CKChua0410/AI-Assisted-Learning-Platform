@@ -5,6 +5,11 @@ const exerciseStartTimes = {}
 function showStudentView(view, btn) {
   console.log('showStudentView called:', view)
 
+  if (view !== 'lab') {
+    stopPolling('studentActivity')
+    stopPolling('labExercises')
+  }
+
   document.querySelectorAll('#page-student .nav-item').forEach(b => b.classList.remove('active'))
   if (btn) btn.classList.add('active')
 
@@ -142,7 +147,7 @@ async function loadLabSessionStats() {
 
     const statCards = document.querySelectorAll('#sv-lab-sessions .stat-grid .stat-card')
     statCards[0].querySelector('.stat-value').textContent = `${completed}/${total}`
-    // statCards[1] = "Enrolled students" — see note below
+    statCards[1].querySelector('.stat-value').textContent = `${total}`
     statCards[2].querySelector('.stat-value').textContent =
       `${Math.round(data.overview.avgScore)}%`
   } catch (err) {
@@ -168,11 +173,10 @@ async function loadStudentLab(courseId) {
       // PATCH /api/progress/activity — update last active timestamp
       await apiCall('/progress/activity', 'PATCH', { courseId })
 
-      if (activityInterval) clearInterval(activityInterval)
-      activityInterval = setInterval(() => {
-        apiCall('/progress/activity', 'PATCH', { courseId }).catch(err =>
-          console.warn('Activity ping failed:', err.message))
-      }, 60000)
+      startPolling('studentActivity', () => {
+      apiCall('/progress/activity', 'PATCH', { courseId }).catch(err =>
+        console.warn('Activity ping failed:', err.message))
+    }, 60000)
 
     const tabBar = document.querySelector('#sv-lab .tab-bar')
     tabBar.innerHTML = exercises.map((ex, i) => `
@@ -186,8 +190,7 @@ async function loadStudentLab(courseId) {
       loadExercise(exercises[0].id, tabBar.firstElementChild)
     }
 
-    if (labRefreshInterval) clearInterval(labRefreshInterval)
-    labRefreshInterval = setInterval(async () => {
+    startPolling('labExercises', async () => {
       try {
         const freshExercises = await apiCall(`/exercises/course/${courseId}`)
         renderLabTabs(freshExercises)
@@ -199,6 +202,7 @@ async function loadStudentLab(courseId) {
     console.error('Failed to load lab:', err)
   }
 }
+
 function renderLabTabs(exercises) {
   const tabBar = document.querySelector('#sv-lab .tab-bar')
   const activeTabIndex = [...tabBar.children].findIndex(t => t.classList.contains('active'))
@@ -546,7 +550,8 @@ function runCode() {
 }
 
 async function leaveSession() {
-  if (activityInterval) clearInterval(activityInterval)
+  stopPolling('studentActivity')   
+  stopPolling('labExercises')
   if (!currentCourseId) return
   try {
     await apiCall('/progress/logout', 'PATCH', { courseId: currentCourseId })

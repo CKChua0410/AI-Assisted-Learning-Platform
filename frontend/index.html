@@ -715,10 +715,12 @@
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
           <div>
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-              <div class="page-title" style="margin:0;">Lab Session 1 — Exercises</div>
-              <div id="tv-session-status-badge" class="live-badge"><span class="pulse-dot" style="background:white;width:6px;height:6px;"></span>LIVE</div>
+              <div class="page-title" style="margin:0;" id="tv-session-title">Lab Session — Exercises</div>
+              <div id="tv-session-status-badge" class="live-badge">
+                <span class="pulse-dot" style="background:white;width:6px;height:6px;"></span>LIVE
+              </div>
             </div>
-            <div class="page-subtitle">3 exercises · 48 students · 45 / 120 min elapsed</div>
+            <div class="page-subtitle" id="tv-session-subtitle">-- exercises · -- students · -- min elapsed</div>
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn btn-secondary btn-sm" onclick="showNewExercise()">
@@ -738,9 +740,18 @@
         </div>
       </div>
       <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
-        <div class="stat-card"><div class="stat-value">61%</div><div class="stat-label">Avg completion</div></div>
-        <div class="stat-card"><div class="stat-value">29</div><div class="stat-label">Students on Ex. 2</div></div>
-        <div class="stat-card"><div class="stat-value" style="color:var(--red);">3</div><div class="stat-label">Common error types</div></div>
+        <div class="stat-card">
+          <div class="stat-value" id="tv-session-avgcompletion">--</div>
+          <div class="stat-label">Avg completion</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="tv-session-currentex">--</div>
+          <div class="stat-label">Students on Ex. 2</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--red);" id="tv-session-hintsused">-</div>
+          <div class="stat-label">Hints used in this session</div>
+        </div>
       </div>
       <div class="card" style="margin-bottom:20px;">
         <div class="card-title">Exercises</div>
