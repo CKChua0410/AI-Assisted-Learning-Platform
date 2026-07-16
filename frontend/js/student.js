@@ -150,11 +150,17 @@ async function loadLabSessionStats() {
 
     const data = await apiCall('/analytics/my')
 
+    let enrolledCount = 0
+    if (courses.length > 0) {
+      const courseCode = courses[0].courseCode
+      const stats = await apiCall(`/courses/code/${courseCode}/summary`)
+      enrolledCount = stats.enrolledCount
+    }
+
     const statCards = document.querySelectorAll('#sv-lab-sessions .stat-grid .stat-card')
     statCards[0].querySelector('.stat-value').textContent = `${completed}/${total}`
-    statCards[1].querySelector('.stat-value').textContent = `${total}`
-    statCards[2].querySelector('.stat-value').textContent =
-      `${Math.round(data.overview.avgScore)}%`
+    statCards[1].querySelector('.stat-value').textContent = `${enrolledCount}`   // FIXED
+    statCards[2].querySelector('.stat-value').textContent = `${Math.round(data.overview.avgScore)}%`
   } catch (err) {
     console.error('Failed to load lab session stats:', err)
   }
@@ -357,6 +363,12 @@ function loadCodingExercise(exercise, container, hintsData, previousSubmission, 
         ${exStatusBadge(exercise.status)}
       </div>
     </div>
+
+    <div class="code-editor" id="code-editor-${exercise.id}"
+      contenteditable="${!isSessionDone}"
+      style="outline:none;min-height:160px;margin-bottom:12px;"
+    >${escHtml(codeToShow)}</div>
+
     ${hasPrevious ? `
     <div class="alert ${previousSubmission.score >= 70 ? 'alert-green' : 'alert-amber'}" style="margin-bottom:12px;">
       <div style="font-size:13px;font-weight:600;">
@@ -365,6 +377,7 @@ function loadCodingExercise(exercise, container, hintsData, previousSubmission, 
       </div>
       ${previousSubmission.feedback ? `<div style="font-size:12px;margin-top:4px;">${escHtml(previousSubmission.feedback)}</div>` : ''}
     </div>` : ''}
+
     <div style="display:flex;gap:8px;margin-top:12px;">
       ${isSessionDone
         ? (previousSubmission?.feedback
@@ -538,7 +551,7 @@ async function loadClassProgress(courseId, exercises) {
 
 // ============================================================ SUBMISSIONS ============================================================
 async function submitCodingAnswer(exerciseId) {
-  const codeInput = document.getElementById(`code-input-${exerciseId}`)
+  const codeInput = document.getElementById(`code-editor-${exerciseId}`)
   const output    = document.getElementById(`submit-output-${exerciseId}`)
 
   if (!codeInput) return

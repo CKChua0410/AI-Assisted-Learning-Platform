@@ -73,7 +73,7 @@ router.get('/', auth(), async (req, res) => {
   }
 })
 
-router.get('/code/:courseCode/summary', auth(['LECTURER']), async (req, res) => {
+router.get('/code/:courseCode/summary', auth(), async (req, res) => {
   try {
     const { courseCode } = req.params
 
