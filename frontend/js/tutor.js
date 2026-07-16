@@ -751,6 +751,85 @@ function updateSessionStatusUI(course) {
   }
 }
 
+async function showEnrollModal() {
+  if (!currentCourseId) { alert('No session selected'); return }
+  document.getElementById('enroll-modal').classList.remove('hidden')
+  document.getElementById('enroll-search').value = ''
+  document.getElementById('enroll-candidates-list').innerHTML =
+    '<div style="font-size:12px;color:var(--slate);text-align:center;padding:10px 0;">Type a name to search.</div>'
+  await loadCurrentEnrollments()
+}
+
+async function loadCurrentEnrollments() {
+  const container = document.getElementById('enroll-current-list')
+  try {
+    const students = await apiCall(`/courses/${currentCourseId}/enrollments`)
+    container.innerHTML = students.length > 0
+      ? students.map(s => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;">
+            <div>
+              <div style="font-size:13px;font-weight:500;">${s.name}</div>
+              <div style="font-size:11px;color:var(--slate);">${s.studentNumber} · ${s.program} Y${s.year}</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" style="color:var(--red);"
+              onclick="removeEnrollment(${s.studentId})">Remove</button>
+          </div>`).join('')
+      : '<div style="font-size:12px;color:var(--slate);text-align:center;padding:10px 0;">No students enrolled yet.</div>'
+  } catch (err) {
+    container.innerHTML = `<div style="color:var(--red);font-size:12px;">Failed to load: ${err.message}</div>`
+  }
+}
+
+let enrollSearchTimeout = null
+function searchEnrollCandidates() {
+  clearTimeout(enrollSearchTimeout)
+  enrollSearchTimeout = setTimeout(async () => {
+    const search = document.getElementById('enroll-search').value.trim()
+    const container = document.getElementById('enroll-candidates-list')
+    if (!search) {
+      container.innerHTML = '<div style="font-size:12px;color:var(--slate);text-align:center;padding:10px 0;">Type a name to search.</div>'
+      return
+    }
+    try {
+      const candidates = await apiCall(`/courses/${currentCourseId}/enrollment-candidates?search=${encodeURIComponent(search)}`)
+      container.innerHTML = candidates.length > 0
+        ? candidates.map(s => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;">
+              <div>
+                <div style="font-size:13px;font-weight:500;">${s.name}</div>
+                <div style="font-size:11px;color:var(--slate);">${s.studentNumber} · ${s.program} Y${s.year}</div>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="addEnrollment(${s.studentId})">Add</button>
+            </div>`).join('')
+        : '<div style="font-size:12px;color:var(--slate);text-align:center;padding:10px 0;">No matches.</div>'
+    } catch (err) {
+      container.innerHTML = `<div style="color:var(--red);font-size:12px;">${err.message}</div>`
+    }
+  }, 300)
+}
+
+async function addEnrollment(studentId) {
+  try {
+    await apiCall(`/courses/${currentCourseId}/enroll`, 'POST', { studentIds: [studentId] })
+    document.getElementById('enroll-search').value = ''
+    document.getElementById('enroll-candidates-list').innerHTML =
+      '<div style="font-size:12px;color:var(--slate);text-align:center;padding:10px 0;">Type a name to search.</div>'
+    await loadCurrentEnrollments()
+  } catch (err) {
+    alert('Failed to enroll: ' + err.message)
+  }
+}
+
+async function removeEnrollment(studentId) {
+  if (!confirm('Remove this student from the session?')) return
+  try {
+    await apiCall(`/courses/${currentCourseId}/enroll/${studentId}`, 'DELETE')
+    await loadCurrentEnrollments()
+  } catch (err) {
+    alert('Failed to remove: ' + err.message)
+  }
+}
+
 // ============================================================ EXERCISE MANAGEMENT ============================================================
 function toggleExerciseTypeFields() {
   const type = document.getElementById('ef-type').value

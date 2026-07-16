@@ -226,4 +226,90 @@ router.delete('/:id', auth(['LECTURER']), async (req, res) => {
   }
 })
 
+// GET - list currently enrolled students for a session
+router.get('/:id/enrollments', auth(['LECTURER']), async (req, res) => {
+  try {
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId: parseInt(req.params.id) },
+      include: { student: { include: { user: true } } },
+      orderBy: { enrolledAt: 'asc' }
+    })
+    res.json(enrollments.map(e => ({
+      studentId: e.studentId,
+      name: e.student.user.name,
+      studentNumber: e.student.studentNumber,
+      program: e.student.program,
+      year: e.student.year
+    })))
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// GET - search students NOT yet enrolled in this session (for adding)
+router.get('/:id/enrollment-candidates', auth(['LECTURER']), async (req, res) => {
+  try {
+    const courseId = parseInt(req.params.id)
+    const search = (req.query.search || '').trim()
+
+    const enrolled = await prisma.enrollment.findMany({
+      where: { courseId },
+      select: { studentId: true }
+    })
+    const enrolledIds = enrolled.map(e => e.studentId)
+
+    const students = await prisma.student.findMany({
+      where: {
+        id: { notIn: enrolledIds },
+        ...(search ? { user: { name: { contains: search, mode: 'insensitive' } } } : {})
+      },
+      include: { user: true },
+      take: 20
+    })
+
+    res.json(students.map(s => ({
+      studentId: s.id,
+      name: s.user.name,
+      studentNumber: s.studentNumber,
+      program: s.program,
+      year: s.year
+    })))
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// POST - enroll one or more students into this session
+router.post('/:id/enroll', auth(['LECTURER']), async (req, res) => {
+  const { studentIds } = req.body
+  if (!Array.isArray(studentIds) || studentIds.length === 0) {
+    return res.status(400).json({ error: 'studentIds array required' })
+  }
+  try {
+    const courseId = parseInt(req.params.id)
+    await prisma.enrollment.createMany({
+      data: studentIds.map(id => ({ studentId: parseInt(id), courseId })),
+      skipDuplicates: true
+    })
+    res.json({ message: `${studentIds.length} student(s) enrolled` })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+// DELETE - remove one student from this session
+router.delete('/:id/enroll/:studentId', auth(['LECTURER']), async (req, res) => {
+  try {
+    await prisma.enrollment.deleteMany({
+      where: {
+        courseId: parseInt(req.params.id),
+        studentId: parseInt(req.params.studentId)
+      }
+    })
+    res.json({ message: 'Student removed from session' })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
 module.exports = router
