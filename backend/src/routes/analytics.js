@@ -311,4 +311,48 @@ router.get('/course/:courseId/completion', auth(), async (req, res) => {
   }
 })
 
+router.get('/my/sessions', auth(['STUDENT']), async (req, res) => {
+  try {
+    const student = await prisma.student.findUnique({
+      where: { userId: req.user.userId }
+    })
+    if (!student) return res.status(404).json({ error: 'Student profile not found' })
+
+    const submissions = await prisma.submission.findMany({
+      where: { studentId: student.id },
+      include: { exercise: { include: { course: true } } }
+    })
+
+    const bySession = {}
+    submissions.forEach(s => {
+      const course = s.exercise.course
+      if (!bySession[course.id]) {
+        bySession[course.id] = {
+          courseId: course.id,
+          sessionNumber: course.sessionNumber,
+          courseName: course.courseName,
+          scores: []
+        }
+      }
+      if (s.score !== null) bySession[course.id].scores.push(s.score)
+    })
+
+    const sessions = Object.values(bySession)
+      .map(s => ({
+        courseId: s.courseId,
+        sessionNumber: s.sessionNumber,
+        courseName: s.courseName,
+        avgScore: s.scores.length > 0
+          ? Math.round(s.scores.reduce((a, b) => a + b, 0) / s.scores.length)
+          : null,
+        exercisesGraded: s.scores.length
+      }))
+      .sort((a, b) => a.sessionNumber - b.sessionNumber)
+
+    res.json({ sessions })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 module.exports = router

@@ -697,51 +697,58 @@ async function loadStudentPerformance() {
     const masteryContainer = document.querySelector('#sv-feedback .card:first-child .card-title')
       ?.nextElementSibling
     if (masteryContainer) {
-      masteryContainer.innerHTML = data.exerciseBreakdown && data.exerciseBreakdown.length > 0
-        ? data.exerciseBreakdown.map(e => `
-            <div>
-              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;">
-                <span>${e.exerciseTitle}</span>
-                <span style="font-weight:600;color:${
-                  e.score >= 80 ? 'var(--green)' :
-                  e.score >= 60 ? 'var(--teal)'  :
-                  e.score >= 40 ? 'var(--amber)' : 'var(--red)'
-                };">${e.score !== null ? Math.round(e.score) + '%' : '—'}</span>
-              </div>
-              <div class="progress-wrap">
-                <div class="progress-bar" style="width:${e.score || 0}%;background:${
-                  e.score >= 80 ? 'var(--green)' :
-                  e.score >= 60 ? 'var(--teal)'  :
-                  e.score >= 40 ? 'var(--amber)' : 'var(--red)'
-                };"></div>
-              </div>
-            </div>`).join('')
-        : '<p style="color:var(--slate);font-size:13px;">No submissions yet.</p>'
+      try {
+        const { sessions } = await apiCall('/analytics/my/sessions')
+        masteryContainer.innerHTML = sessions.length > 0
+          ? sessions.map(s => {
+              const score = s.avgScore
+              const color = score === null ? 'var(--slate)' :
+                score >= 80 ? 'var(--green)' :
+                score >= 60 ? 'var(--teal)'  :
+                score >= 40 ? 'var(--amber)' : 'var(--red)'
+              return `
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;">
+                    <span>Session ${s.sessionNumber} — ${s.courseName}</span>
+                    <span style="font-weight:600;color:${color};">${score !== null ? score + '%' : 'Not graded'}</span>
+                  </div>
+                  <div class="progress-wrap">
+                    <div class="progress-bar" style="width:${score || 0}%;background:${color};"></div>
+                  </div>
+                </div>`
+            }).join('')
+          : '<p style="color:var(--slate);font-size:13px;">No submissions yet.</p>'
+      } catch (err) {
+        console.error('Failed to load session mastery:', err)
+        masteryContainer.innerHTML = '<p style="color:var(--red);font-size:13px;">Failed to load.</p>'
+      }
     }
 
-    // AI suggestions from strengths/weaknesses
+    // AI suggestions from feedback synthesis
     const suggestionsContainer = document.querySelector('#sv-feedback .card:last-child .card-title')
       ?.nextElementSibling
     if (suggestionsContainer) {
-      const items = []
-      data.weaknesses?.forEach(w => items.push(`
-        <div class="alert alert-red">
-          <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:4px;">NEEDS IMPROVEMENT</div>
-          <div style="font-size:13px;color:#991b1b;">${w.title} — ${Math.round(w.score)}%
-            ${w.errorMessage ? `<br><span style="font-size:12px;opacity:0.8;">${w.errorMessage}</span>` : ''}
-          </div>
-        </div>`))
-      data.strengths?.forEach(s => items.push(`
-        <div class="alert alert-green">
-          <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:4px;">STRENGTH</div>
-          <div style="font-size:13px;color:#15803d;">${s.title} — ${Math.round(s.score)}%</div>
-        </div>`))
-
-      suggestionsContainer.innerHTML = items.length > 0
-        ? items.join('')
-        : '<p style="color:var(--slate);font-size:13px;">Complete some exercises to see suggestions.</p>'
+      try {
+        const { alerts } = await apiCall('/ai/my-feedback-summary')
+        suggestionsContainer.innerHTML = alerts.length > 0
+          ? alerts.map(a => {
+              const cls = a.severity === 'weakness' ? 'alert-red' : a.severity === 'strength' ? 'alert-green' : 'alert-blue'
+              const label = a.severity === 'weakness' ? 'var(--red)' : a.severity === 'strength' ? '#166534' : '#1d4ed8'
+              const text = a.severity === 'weakness' ? '#991b1b' : a.severity === 'strength' ? '#15803d' : '#1e40af'
+              const tag = a.severity === 'weakness' ? 'HIGH PRIORITY' : a.severity === 'strength' ? 'STRENGTH' : 'TIP'
+              return `
+                <div class="alert ${cls}">
+                  <div style="font-size:12px;font-weight:700;color:${label};margin-bottom:4px;">${tag}</div>
+                  <div style="font-size:13px;color:${text};">${a.message}</div>
+                </div>`
+            }).join('')
+          : '<p style="color:var(--slate);font-size:13px;">Complete some exercises to see AI suggestions.</p>'
+      } catch (err) {
+        console.error('Failed to load AI suggestions:', err)
+        suggestionsContainer.innerHTML = '<p style="color:var(--red);font-size:13px;">Failed to load suggestions.</p>'
+      }
     }
-  } catch (err) {
+  } catch (err) {                          // ← ADD THIS
     console.error('Failed to load performance:', err)
   }
 }
