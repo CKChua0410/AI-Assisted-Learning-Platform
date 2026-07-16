@@ -74,6 +74,9 @@ async function loadStudentDashboard() {
       : `<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--slate);">
            No submissions yet.
          </td></tr>`
+    
+    await loadAiFeedbackSummary()
+    
   } catch (err) {
     console.error('Failed to load dashboard:', err)
   }
@@ -154,6 +157,30 @@ async function loadLabSessionStats() {
       `${Math.round(data.overview.avgScore)}%`
   } catch (err) {
     console.error('Failed to load lab session stats:', err)
+  }
+}
+
+async function loadAiFeedbackSummary() {
+  const container = document.getElementById('ai-feedback-summary')
+  if (!container) return
+  try {
+    const { alerts } = await apiCall('/ai/my-feedback-summary')
+    container.innerHTML = alerts.length > 0
+      ? alerts.map(a => {
+          const cls = a.severity === 'weakness' ? 'alert-amber' : a.severity === 'strength' ? 'alert-green' : 'alert-blue'
+          const label = a.severity === 'weakness' ? '#92400e' : a.severity === 'strength' ? '#166534' : '#1d4ed8'
+          const text = a.severity === 'weakness' ? '#78350f' : a.severity === 'strength' ? '#15803d' : '#1e40af'
+          const icon = a.severity === 'weakness' ? '⚠' : a.severity === 'strength' ? '✓' : '💡'
+          return `
+            <div class="alert ${cls}" style="margin-bottom:10px;">
+              <div style="font-size:12px;font-weight:600;color:${label};margin-bottom:4px;">${icon} ${a.title}</div>
+              <div style="font-size:13px;color:${text};">${a.message}</div>
+            </div>`
+        }).join('')
+      : '<div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">Complete some exercises to see AI feedback.</div>'
+  } catch (err) {
+    console.error('Failed to load AI feedback summary:', err)
+    container.innerHTML = '<div style="text-align:center;color:var(--red);font-size:13px;">Failed to load feedback.</div>'
   }
 }
 

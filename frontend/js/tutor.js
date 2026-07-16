@@ -48,8 +48,11 @@ function showTutorView(view, btn) {
 // ============================================================ TUTOR DASHBOARD ============================================================
 async function loadTutorDashboard() {
   try {
+
+    await loadLabSessionCompletionOverview()
+
     const courses = await apiCall('/courses')
-    const liveCourse = courses.find(c => c.status === 'LIVE')
+    const liveCourse = courses.find(c => c.status === 'LIVE') || courses.find(c => c.status === 'DONE')
     if (!liveCourse) {
       console.warn('No live course found')
       document.querySelector('#tv-dashboard .scroll-list').innerHTML =
@@ -116,7 +119,6 @@ async function loadTutorDashboard() {
         : '<div style="font-size:13px;color:var(--slate);padding:8px 0;">No pending help requests.</div>'
     }
 
-    await loadExerciseCompletionOverview(liveCourse.id, monitor.summary.present)
     await loadAiAlerts(liveCourse.id)
 
   } catch (err) {
@@ -124,34 +126,37 @@ async function loadTutorDashboard() {
   }
 }
 
-async function loadExerciseCompletionOverview(courseId, totalPresent) {
-  const container = document.getElementById('exercise-completion-overview')
+async function loadLabSessionCompletionOverview() {
+  const container = document.getElementById('lab-session-completion-overview')
   if (!container) return
 
   try {
-    const analyticsData = await apiCall(`/analytics/course/${courseId}`)
-    const exerciseStats = analyticsData.exerciseStats || []
+    const { sessions } = await apiCall('/analytics/sessions-overview')
 
-    container.innerHTML = exerciseStats.length > 0
-      ? exerciseStats.map((ex, i) => {
-          const completed = ex.completedCount || 0
-          const pct = totalPresent > 0 ? Math.round((completed / totalPresent) * 100) : 0
+    container.innerHTML = sessions.length > 0
+      ? sessions.map(s => {
+          const pct = s.completionPct
           const color = pct >= 75 ? 'var(--green)' : pct >= 40 ? 'var(--amber)' : 'var(--slate)'
+          const statusBadge = s.status === 'LIVE'
+            ? '<span class="badge badge-teal" style="margin-left:8px;">LIVE</span>'
+            : s.status === 'DONE'
+              ? '<span class="badge badge-green" style="margin-left:8px;">DONE</span>'
+              : '<span class="badge badge-slate" style="margin-left:8px;">UPCOMING</span>'
           return `
             <div>
               <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
-                <span style="font-weight:500;">Exercise ${i + 1} — ${ex.title}</span>
-                <span style="color:${color};font-weight:600;">${completed} / ${totalPresent} students</span>
+                <span style="font-weight:500;">Session ${s.sessionNumber} — ${s.courseName}${statusBadge}</span>
+                <span style="color:${color};font-weight:600;">${s.completedCount} / ${s.totalPossible} completed</span>
               </div>
               <div class="progress-wrap">
                 <div class="progress-bar" style="width:${pct}%;background:${color};"></div>
               </div>
             </div>`
         }).join('')
-      : '<div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">No exercises yet.</div>'
+      : '<div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">No sessions yet.</div>'
   } catch (err) {
-    console.error('Failed to load exercise completion overview:', err)
-    container.innerHTML = '<div style="text-align:center;color:var(--red);font-size:13px;padding:12px 0;">Failed to load data.</div>'
+    console.error('Failed to load lab session completion overview:', err)
+    container.innerHTML = '<div style="text-align:center;color:var(--red);font-size:13px;">Failed to load data.</div>'
   }
 }
 

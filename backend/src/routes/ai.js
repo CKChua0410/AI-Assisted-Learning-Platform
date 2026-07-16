@@ -237,6 +237,12 @@ router.get('/alerts/:courseId', auth(['LECTURER']), async (req, res) => {
     })
     const hints = await prisma.hintLog.findMany({ where: { exercise: { courseId } } })
 
+    const feedbackSamples = submissions
+    .filter(s => s.feedback)
+    .slice(0, 20) 
+    .map(s => `- ${s.exercise.title}: "${s.feedback}"`)
+    .join('\n')
+
     const studentSummaries = progress.map(p => {
       const subs = submissions.filter(s => s.studentId === p.studentId)
       const latestSub = subs[0]
@@ -261,12 +267,13 @@ router.get('/alerts/:courseId', auth(['LECTURER']), async (req, res) => {
       ? progress.reduce((s, p) => s + p.overallScore, 0) / totalStudents : 0
 
     const dataContext = `
-CLASS SNAPSHOT (${totalStudents} students, avg progress ${Math.round(avgScore)}%):
-${studentSummaries.map(s =>
-  `- ${s.name} (Seat ${s.seat || 'N/A'}): status=${s.status}, score=${s.overallScore}%, idle=${s.idleMins}min, help_requested=${s.helpRequested}, attempts=${s.attemptsOnCurrent}, exercise="${s.currentExercise}", error="${s.lastError || 'none'}", hints=${s.hintsUsed}`
-).join('\n')}
+      CLASS SNAPSHOT (${totalStudents} students, avg progress ${Math.round(avgScore)}%):
+      ${studentSummaries.map(s => `...`).join('\n')}
 
-HINT USAGE: ${heavyHintUsers.length} student(s) have used 3+ hints: ${heavyHintUsers.map(s => s.name).join(', ') || 'none'}`.trim()
+      HINT USAGE: ${heavyHintUsers.length} student(s) have used 3+ hints: ${heavyHintUsers.map(s => s.name).join(', ') || 'none'}
+
+      RECENT AI FEEDBACK GIVEN TO STUDENTS:
+      ${feedbackSamples || 'No feedback generated yet.'}`.trim()
 
     const prompt = `You are monitoring a live programming lab. Based ONLY on the data below, return up to 4 alerts a tutor should see right now.
 
@@ -278,6 +285,7 @@ Return ONLY a JSON array, no markdown, no extra text. Each item:
 Rules:
 - urgent: one student idle a long time (e.g. idle >= 10 min) or many failed attempts on the same exercise
 - warning: if HINT USAGE shows 1 or more students with 3+ hints, generate exactly one warning-severity alert referencing that count and the students' names
+- warning: if RECENT AI FEEDBACK shows the same concept (e.g. loop termination, type conversion) mentioned across multiple feedback entries, generate one warning-severity alert naming that concept and suggesting the tutor address it with the class
 - info: a positive trend worth noting
 - Only alert on what the data actually shows — don't invent numbers or names
 - If nothing warrants an alert, return []`
@@ -289,6 +297,56 @@ Rules:
       alerts = JSON.parse(raw.replace(/```json|```/g, '').trim())
     } catch (e) {
       console.error('Bad AI alerts JSON:', raw)
+    }
+
+    res.json({ alerts, generatedAt: new Date() })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+router.get('/my-feedback-summary', auth(['STUDENT']), async (req, res) => {
+  try {
+    const student = await prisma.student.findUnique({
+      where: { userId: req.user.userId }
+    })
+    if (!student) return res.status(404).json({ error: 'Student profile not found' })
+
+    const submissions = await prisma.submission.findMany({
+      where: { studentId: student.id, feedback: { not: null } },
+      include: { exercise: { include: { course: true } } },
+      orderBy: { submittedAt: 'desc' }
+    })
+
+    if (submissions.length === 0) {
+      return res.json({ alerts: [], generatedAt: new Date() })
+    }
+
+    const dataContext = submissions.map(s =>
+      `- Session ${s.exercise.course.sessionNumber} (${s.exercise.course.courseName}) — "${s.exercise.title}" (${s.exercise.difficulty}): score=${s.score ?? 'ungraded'}%, attempts=${s.attemptCount}, feedback="${s.feedback}"`
+    ).join('\n')
+
+    const prompt = `You are reviewing a student's exercise feedback history across lab sessions.
+
+STUDENT SUBMISSION HISTORY:
+${dataContext}
+
+TASK: Identify recurring strengths and weaknesses across these submissions. Return ONLY a JSON array, no markdown, no extra text. Each item:
+{"severity":"strength"|"weakness"|"tip","title":string,"message":string,"sessionNumbers":[number]}
+
+Rules:
+- "message" must reference the specific lab session(s) where the pattern showed up (e.g. "seen in Session 3 and Session 5")
+- Base everything ONLY on the feedback text and scores given — don't invent topics not mentioned
+- Return up to 4 items total, ordered most important first
+- If there's not enough data for a category, omit it`
+
+    const raw = await chat(prompt, 'You are a precise, encouraging academic feedback synthesizer. Output valid JSON only.')
+
+    let alerts = []
+    try {
+      alerts = JSON.parse(raw.replace(/```json|```/g, '').trim())
+    } catch (e) {
+      console.error('Bad AI feedback-summary JSON:', raw)
     }
 
     res.json({ alerts, generatedAt: new Date() })

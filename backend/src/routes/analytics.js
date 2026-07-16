@@ -233,4 +233,60 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
   }
 })
 
+// GET - completion overview across all lab sessions (lecturer only)
+router.get('/sessions-overview', auth(['LECTURER']), async (req, res) => {
+  try {
+    const courses = await prisma.course.findMany({
+      orderBy: { sessionNumber: 'asc' },
+      include: {
+        exercises: true,
+        enrollments: true
+      }
+    })
+
+    const sessionsOverview = await Promise.all(courses.map(async (course) => {
+      const totalStudents = course.enrollments.length
+      const totalExercises = course.exercises.length
+
+      if (totalStudents === 0 || totalExercises === 0) {
+        return {
+          courseId: course.id,
+          sessionNumber: course.sessionNumber,
+          courseName: course.courseName,
+          status: course.status,
+          completedCount: 0,
+          totalPossible: 0,
+          completionPct: 0
+        }
+      }
+
+      const gradedSubmissions = await prisma.submission.count({
+        where: {
+          exercise: { courseId: course.id },
+          status: 'GRADED'
+        }
+      })
+
+      const totalPossible = totalStudents * totalExercises
+      const completionPct = totalPossible > 0
+        ? Math.round((gradedSubmissions / totalPossible) * 100)
+        : 0
+
+      return {
+        courseId: course.id,
+        sessionNumber: course.sessionNumber,
+        courseName: course.courseName,
+        status: course.status,
+        completedCount: gradedSubmissions,
+        totalPossible,
+        completionPct
+      }
+    }))
+
+    res.json({ sessions: sessionsOverview })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 module.exports = router

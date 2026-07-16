@@ -215,19 +215,10 @@
                     <line x1="12" y1="17" x2="12.01" y2="17"/>
                   </svg>
                 </div>
-                <div class="card-title" style="margin:0;">
-                  AI Feedback
-                </div>
+                <div class="card-title" style="margin:0;">AI Feedback</div>
               </div>
-          <div class="alert alert-amber" style="margin-bottom:10px;">
-            <div style="font-size:12px;font-weight:600;color:#92400e;margin-bottom:4px;">⚠ Loop logic issue detected</div>
-            <div style="font-size:13px;color:#78350f;">
-              Your while loop in Exercise 2 may not terminate correctly. Think about what condition should end the loop — what happens to your counter variable each iteration?
-            </div>
-          </div>
-          <div class="alert alert-green">
-            <div style="font-size:12px;font-weight:600;color:#166534;margin-bottom:4px;">✓ Exercise 1 completed</div>
-            <div style="font-size:13px;color:#15803d;">Great work on your function definition! You correctly used parameters and return values. Score: 100%</div>
+          <div id="ai-feedback-summary">
+            <div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">Loading...</div>
           </div>
         </div>
         <div class="card">
@@ -604,8 +595,8 @@
         <div class="card"><div class="card-title">Recent Student Activity</div>
         <div class="scroll-list" style="display:flex;flex-direction:column;gap:0;"></div></div></div>
       <div class="card">
-        <div class="card-title">Exercise Completion Overview</div>
-        <div id="exercise-completion-overview" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card-title">Lab Session Completion Overview</div>
+        <div id="lab-session-completion-overview" style="display:flex;flex-direction:column;gap:16px;">
           <div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">Loading...</div>
         </div>
       </div>
