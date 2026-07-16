@@ -117,6 +117,7 @@ async function loadTutorDashboard() {
     }
 
     await loadExerciseCompletionOverview(liveCourse.id, monitor.summary.present)
+    await loadAiAlerts(liveCourse.id)
 
   } catch (err) {
     console.error('Failed to load tutor dashboard:', err)
@@ -154,6 +155,36 @@ async function loadExerciseCompletionOverview(courseId, totalPresent) {
   }
 }
 
+async function loadAiAlerts(courseId, containerId = 'ai-alerts-list') {
+  const container = document.getElementById('ai-alerts-list')
+  if (!container) return
+  try {
+    const { alerts } = await apiCall(`/ai/alerts/${courseId}`)
+    container.innerHTML = alerts.length > 0
+      ? alerts.map(a => {
+          const cls = a.severity === 'urgent' ? 'alert-red' : a.severity === 'warning' ? 'alert-amber' : 'alert-green'
+          const label = a.severity === 'urgent' ? 'var(--red)' : a.severity === 'warning' ? '#92400e' : '#166534'
+          const text = a.severity === 'urgent' ? '#991b1b' : a.severity === 'warning' ? '#78350f' : '#15803d'
+          const btn = a.severity !== 'info'
+            ? `<button class="btn ${a.severity === 'urgent' ? 'btn-danger' : ''} btn-sm"
+                 style="flex-shrink:0;margin-left:12px;${a.severity === 'warning' ? 'background:var(--amber-pale);color:#92400e;' : ''}"
+                 onclick="goToLiveMonitorAndSelect(${a.studentIds?.[0] ?? 'null'})">
+                 ${a.severity === 'urgent' ? 'Assist' : 'Review'}</button>` : ''
+          return `<div class="alert ${cls}" style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:start;">
+              <div>
+                <div style="font-size:12px;font-weight:700;color:${label};">${a.severity.toUpperCase()}</div>
+                <div style="font-size:13px;color:${text};margin-top:3px;">${a.message}</div>
+              </div>${btn}
+            </div></div>`
+        }).join('')
+      : '<div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">No alerts right now — class looks good.</div>'
+  } catch (err) {
+    console.error('Failed to load AI alerts:', err)
+    container.innerHTML = '<div style="text-align:center;color:var(--red);font-size:13px;">Failed to load alerts.</div>'
+  }
+}
+
 // ============================================================ LIVE MONITOR ============================================================
 async function goToLiveMonitor() {
   showTutorView('live', document.querySelectorAll('#page-tutor .nav-item')[1])
@@ -172,6 +203,26 @@ async function loadTutorSessionStats() {
     document.getElementById('t-sessions-completed').textContent = `${stats.completed}/${stats.total}`
     document.getElementById('t-sessions-enrolled').textContent = stats.enrolledCount
     document.getElementById('t-sessions-avgscore').textContent = `${stats.avgScore}%`
+
+    const titleEl = document.getElementById('t-sessions-title')
+    if (titleEl) titleEl.textContent = `${courseCode} — Lab Sessions`
+
+    const subtitleEl = document.getElementById('t-sessions-subtitle')
+    if (subtitleEl) {
+      subtitleEl.textContent = `Semester ${courses[0].semester}, ${courses[0].year} · ${stats.total} sessions total`
+    }
+
+    const liveCourse = courses.find(c => c.status === 'LIVE')
+    const liveBtn = document.getElementById('t-sessions-livebtn')
+    const liveLabel = document.getElementById('t-sessions-livebtn-label')
+    if (liveBtn) {
+      if (liveCourse) {
+        liveBtn.style.display = ''
+        liveLabel.textContent = `Live Session ${liveCourse.sessionNumber}`
+      } else {
+        liveBtn.style.display = 'none'
+      }
+    }
   } catch (err) {
     console.error('Failed to load session stats:', err)
   }
@@ -191,9 +242,33 @@ async function loadLiveMonitor() {
       currentCourseId = liveCourse.id
     }
 
+    const courses = await apiCall('/courses')
+    const course = courses.find(c => c.id === currentCourseId)
+
     // GET /api/progress/course/:courseId
     const monitor = await apiCall(`/progress/course/${currentCourseId}`)
     const container = document.querySelector('#tv-live .scroll-list')
+
+     if (course) {
+      const titleEl = document.getElementById('tv-live-title')
+      if (titleEl) titleEl.textContent = `${course.courseName} — Session ${course.sessionNumber} Real-Time Monitor`
+
+      const elapsedMins = course.status === 'LIVE' && course.liveStartedAt
+        ? Math.max(0, Math.round((Date.now() - new Date(course.liveStartedAt).getTime()) / 60000))
+        : 0
+
+      document.getElementById('tv-live-subtitle').textContent =
+        `${monitor.summary.present} students active · Session: ${elapsedMins}/${course.durationMins} min`
+    }
+
+    document.getElementById('tv-live-struggling').textContent =
+      monitor.students.filter(s => s.status === 'STRUGGLING').length
+    document.getElementById('tv-live-ontrack').textContent =
+      monitor.students.filter(s => s.status === 'ON_TRACK').length
+    document.getElementById('tv-live-ahead').textContent =
+      monitor.students.filter(s => s.status === 'AHEAD').length
+
+    await loadAiAlerts(currentCourseId, 'ai-alerts-list-live')
 
     container.innerHTML = monitor.students.length > 0
       ? monitor.students.map(s => `

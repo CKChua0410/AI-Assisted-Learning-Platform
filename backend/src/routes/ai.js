@@ -223,4 +223,78 @@ Keep it under 150 words and use encouraging language.`
   }
 })
 
+router.get('/alerts/:courseId', auth(['LECTURER']), async (req, res) => {
+  const courseId = parseInt(req.params.courseId)
+  try {
+    const progress = await prisma.sessionProgress.findMany({
+      where: { courseId },
+      include: { student: { include: { user: true } } }
+    })
+    const submissions = await prisma.submission.findMany({
+      where: { exercise: { courseId } },
+      include: { exercise: true },
+      orderBy: { submittedAt: 'desc' }
+    })
+    const hints = await prisma.hintLog.findMany({ where: { exercise: { courseId } } })
+
+    const studentSummaries = progress.map(p => {
+      const subs = submissions.filter(s => s.studentId === p.studentId)
+      const latestSub = subs[0]
+      return {
+        studentId: p.studentId,
+        name: p.student.user.name,
+        seat: p.student.seatNumber,
+        status: p.status,
+        overallScore: p.overallScore,
+        idleMins: p.idleMins,
+        helpRequested: p.helpRequested,
+        attemptsOnCurrent: latestSub?.attemptCount || 0,
+        currentExercise: latestSub?.exercise?.title || null,
+        lastError: latestSub?.errorMessage || null,
+        hintsUsed: hints.filter(h => h.studentId === p.studentId).length
+      }
+    })
+
+    const heavyHintUsers = studentSummaries.filter(s => s.hintsUsed >= 3)
+    const totalStudents = progress.length
+    const avgScore = totalStudents
+      ? progress.reduce((s, p) => s + p.overallScore, 0) / totalStudents : 0
+
+    const dataContext = `
+CLASS SNAPSHOT (${totalStudents} students, avg progress ${Math.round(avgScore)}%):
+${studentSummaries.map(s =>
+  `- ${s.name} (Seat ${s.seat || 'N/A'}): status=${s.status}, score=${s.overallScore}%, idle=${s.idleMins}min, help_requested=${s.helpRequested}, attempts=${s.attemptsOnCurrent}, exercise="${s.currentExercise}", error="${s.lastError || 'none'}", hints=${s.hintsUsed}`
+).join('\n')}
+
+HINT USAGE: ${heavyHintUsers.length} student(s) have used 3+ hints: ${heavyHintUsers.map(s => s.name).join(', ') || 'none'}`.trim()
+
+    const prompt = `You are monitoring a live programming lab. Based ONLY on the data below, return up to 4 alerts a tutor should see right now.
+
+${dataContext}
+
+Return ONLY a JSON array, no markdown, no extra text. Each item:
+{"severity":"urgent"|"warning"|"info","title":string,"message":string,"studentIds":[number]}
+
+Rules:
+- urgent: one student idle a long time (e.g. idle >= 10 min) or many failed attempts on the same exercise
+- warning: if HINT USAGE shows 1 or more students with 3+ hints, generate exactly one warning-severity alert referencing that count and the students' names
+- info: a positive trend worth noting
+- Only alert on what the data actually shows — don't invent numbers or names
+- If nothing warrants an alert, return []`
+
+    const raw = await chat(prompt, 'You are a precise classroom monitoring assistant. Output valid JSON only.')
+
+    let alerts = []
+    try {
+      alerts = JSON.parse(raw.replace(/```json|```/g, '').trim())
+    } catch (e) {
+      console.error('Bad AI alerts JSON:', raw)
+    }
+
+    res.json({ alerts, generatedAt: new Date() })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 module.exports = router

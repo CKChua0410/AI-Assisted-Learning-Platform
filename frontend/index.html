@@ -595,8 +595,12 @@
       </div>
     </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
-        <div class="card"><div class="card-title">AI Alerts — Action Required</div>
-        <div class="alert alert-red"><div style="display:flex;justify-content:space-between;align-items:start;"><div><div style="font-size:12px;font-weight:700;color:var(--red);">URGENT</div><div style="font-size:13px;color:#991b1b;margin-top:3px;">Emma Wilson (Seat B08) stuck on Exercise 2 for 18 minutes. Infinite loop detected.</div></div><button class="btn btn-danger btn-sm" style="flex-shrink:0;margin-left:12px;">Assist</button></div></div><div class="alert alert-amber"><div style="display:flex;justify-content:space-between;align-items:start;"><div><div style="font-size:12px;font-weight:700;color:#92400e;">WARNING</div><div style="font-size:13px;color:#78350f;margin-top:3px;">8 students below 50% progress. Consider pausing for a quick review of loop conditions.</div></div><button class="btn btn-sm" style="background:var(--amber-pale);color:#92400e;flex-shrink:0;margin-left:12px;">Review</button></div></div><div class="alert alert-green"><div style="font-size:12px;font-weight:700;color:#166534;">INFO</div><div style="font-size:13px;color:#15803d;margin-top:3px;">Class average is 12% higher than last week. Strong performance on function definitions.</div></div></div>
+        <div class="card">
+              <div class="card-title">AI Alerts — Action Required</div>
+            <div id="ai-alerts-list">
+              <div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">Loading...</div>
+            </div>
+          </div>
         <div class="card"><div class="card-title">Recent Student Activity</div>
         <div class="scroll-list" style="display:flex;flex-direction:column;gap:0;"></div></div></div>
       <div class="card">
@@ -613,8 +617,8 @@
       <div class="page-header">
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <div>
-            <div class="page-title">CS101 — Lab Sessions</div>
-            <div class="page-subtitle">Semester 2, 2025/26 · 12 sessions total</div>
+            <div class="page-title" id="t-sessions-title">Lab Sessions</div>
+            <div class="page-subtitle" id="t-sessions-subtitle">-- · -- sessions total</div>
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn btn-secondary btn-sm" onclick="showNewSession()">
@@ -623,7 +627,8 @@
               </svg>New Session
             </button>
             <button class="btn btn-primary btn-sm" onclick="goToLiveMonitor()">
-              <span class="pulse-dot" style="background:white;width:6px;height:6px;margin-right:2px;"></span> Live Session 5
+              <span class="pulse-dot" style="background:white;width:6px;height:6px;margin-right:2px;"></span> 
+              <span id="t-sessions-livebtn-label">Live Session</span>
             </button>
           </div>
         </div>
@@ -827,26 +832,49 @@
             <div class="live-badge"><span class="pulse-dot" style="background:white;width:6px;height:6px;"></span>LIVE</div>
             <div>
               <div style="display:flex;align-items:center;gap:10px;">
-                <div class="page-title">Lab Session 5 — Real-Time Monitor</div>
+                <div class="page-title" id="tv-live-title">Lab Session 5 — Real-Time Monitor</div>
                 <button class="back-btn" style="margin:0;font-size:12px;" onclick="showTutorView('session5-exercises', null)">
                   <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
                   Exercises
                 </button>
               </div>
-              <div class="page-subtitle">48 students active · Session: 45/120 min</div>
+              <div class="page-subtitle" id="tv-live-subtitle">-- students active · Session: --/-- min</div>
             </div>
           </div>
-          <div style="display:flex;gap:8px;"><button class="btn btn-secondary btn-sm">Pause All</button><button class="btn btn-secondary btn-sm">Announce</button><button class="btn btn-danger btn-sm">End Session</button></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary btn-sm">Pause All</button>
+            <button class="btn btn-secondary btn-sm">Announce</button>
+            <button class="btn btn-danger btn-sm">End Session</button>
+          </div>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 320px;gap:20px;">
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;"><div class="card-title" style="margin:0;">Student Monitor</div><div style="display:flex;gap:8px;font-size:12px;"><span style="display:flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block;"></span>Struggling (8)</span><span style="display:flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:50%;background:var(--teal);display:inline-block;"></span>On Track (35)</span><span style="display:flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;"></span>Ahead (5)</span></div></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <div class="card-title" style="margin:0;">Student Monitor</div>
+            <div style="display:flex;gap:8px;font-size:12px;">
+              <span style="display:flex;align-items:center;gap:4px;">
+                <span style="display:flex;align-items:center;gap:4px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block;"></span>Struggling (<span id="tv-live-struggling">--</span>)
+                </span>
+                <span style="display:flex;align-items:center;gap:4px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:var(--teal);display:inline-block;"></span>On Track (<span id="tv-live-ontrack">--</span>)
+                </span>
+                <span style="display:flex;align-items:center;gap:4px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;"></span>Ahead (<span id="tv-live-ahead">--</span>)
+                </span>
+                  </div>
+                </div>
           <div class="scroll-list" style="max-height:480px;">
             </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:16px;">
-          <div class="card"><div class="card-title">AI Alerts</div><div class="alert alert-red" style="margin-bottom:8px;"><div style="font-size:12px;font-weight:700;color:var(--red);">URGENT · Emma Wilson</div><div style="font-size:12px;color:#991b1b;margin:4px 0;">Stuck 18 min, infinite loop detected</div><button class="btn btn-danger btn-sm" style="font-size:11px;">Assist Now</button></div><div class="alert alert-amber"><div style="font-size:12px;font-weight:700;color:#92400e;">WARNING · 8 students</div><div style="font-size:12px;color:#78350f;margin:4px 0;">Below 50% — consider group review</div><button class="btn btn-sm btn-secondary" style="font-size:11px;">Pause &amp; Review</button></div></div>
+          <div class="card">
+              <div class="card-title">AI Alerts — Action Required</div>
+            <div id="ai-alerts-list">
+              <div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">Loading...</div>
+            </div>
+          </div>
           <div class="card" id="student-detail"><div class="card-title">Student Detail</div><div style="text-align:center;color:var(--slate);font-size:13px;padding:20px 0;">Click a student row to view their details</div></div>
         </div>
       </div>
