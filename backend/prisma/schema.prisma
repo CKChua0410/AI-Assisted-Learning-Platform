@@ -51,6 +51,7 @@ model Course {
   year          Int
   durationMins  Int               @default(120)
   sessionDate   DateTime?
+  liveStartedAt DateTime?
   sessionNumber Int               @default(1)
   status        SessionStatus     @default(UPCOMING)
   topics        String?

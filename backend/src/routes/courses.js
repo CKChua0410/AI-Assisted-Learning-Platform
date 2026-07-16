@@ -154,9 +154,14 @@ router.patch('/:id/status', auth(['LECTURER']), async (req, res) => {
       return res.status(403).json({ error: 'Not authorized' })
     }
 
+    const updateData = { status }
+    if (status === 'LIVE') {
+      updateData.liveStartedAt = new Date()   // NEW — stamp the real go-live moment
+    }
+
     const course = await prisma.course.update({
       where: { id: parseInt(req.params.id) },
-      data: { status }
+      data: updateData
     })
     res.json(course)
   } catch (err) {

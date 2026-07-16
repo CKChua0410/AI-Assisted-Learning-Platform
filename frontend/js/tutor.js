@@ -345,8 +345,8 @@ async function loadSessionExerciseSummary(course) {
     const titleEl = document.getElementById('tv-session-title')
     if (titleEl) titleEl.textContent = `${course.courseName} — Session ${course.sessionNumber} Exercises`
 
-    const elapsedMins = course.status === 'LIVE' && course.sessionDate
-      ? Math.max(0, Math.round((Date.now() - new Date(course.sessionDate).getTime()) / 60000))
+    const elapsedMins = course.status === 'LIVE' && course.liveStartedAt
+      ? Math.max(0, Math.round((Date.now() - new Date(course.liveStartedAt).getTime()) / 60000))
       : 0
     const subtitleEl = document.getElementById('tv-session-subtitle')
     if (subtitleEl) {
