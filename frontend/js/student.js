@@ -1,5 +1,6 @@
 let currentExerciseId = null
 const exerciseStartTimes = {}
+let trackedLabSessionStatus = null
 
 // ============================================================ STUDENT NAV ============================================================
 function showStudentView(view, btn) {
@@ -8,6 +9,7 @@ function showStudentView(view, btn) {
   if (view !== 'lab') {
     stopPolling('studentActivity')
     stopPolling('labExercises')
+    stopPolling('labSessionStatus')
   }
 
   document.querySelectorAll('#page-student .nav-item').forEach(b => b.classList.remove('active'))
@@ -156,8 +158,6 @@ async function loadLabSessionStats() {
 }
 
 // ============================================================ STUDENT LAB ============================================================
-let activityInterval = null
-
 async function loadStudentLab(courseId) {
   currentCourseId = courseId
   showStudentView('lab', document.querySelector('#page-student .nav-item:nth-child(2)'))
@@ -165,6 +165,8 @@ async function loadStudentLab(courseId) {
     try {
       // GET /api/exercises/course/:courseId
       const exercises = await apiCall(`/exercises/course/${courseId}`)
+      const course = await apiCall(`/courses/${courseId}`)   
+      trackedLabSessionStatus = course.status
 
       // PATCH /api/progress/checkin — one-time check-in for this session
       await apiCall('/progress/checkin', 'PATCH', { courseId }).catch(err =>
@@ -198,6 +200,22 @@ async function loadStudentLab(courseId) {
         console.warn('Lab refresh failed:', err.message)
       }
     }, 15000)
+
+    startPolling('labSessionStatus', async () => {
+      try {
+        const freshCourse = await apiCall(`/courses/${courseId}`)
+        if (trackedLabSessionStatus === 'LIVE' && freshCourse.status === 'DONE') {
+          showToast('⏱ This lab session has ended. Your work has been saved.', 'warning')
+          stopPolling('studentActivity')
+          stopPolling('labExercises')
+          stopPolling('labSessionStatus')
+        }
+        trackedLabSessionStatus = freshCourse.status
+      } catch (err) {
+        console.warn('Session status check failed:', err.message)
+      }
+    }, 20000)
+
   } catch (err) {
     console.error('Failed to load lab:', err)
   }
@@ -241,7 +259,14 @@ async function loadExercise(exerciseId, btn) {
     if (exercise.exerciseType === 'MCQ' || exercise.exerciseType === 'QUIZ') {
       await loadMCQExercise(exercise, container, hintsData)
     } else {
-      loadCodingExercise(exercise, container, hintsData)
+      let previousSubmission = null
+      try {
+        const mySubmissions = await apiCall('/submissions/my')
+        previousSubmission = mySubmissions.find(s => s.exerciseId === exerciseId) || null
+      } catch (err) {
+        console.warn('Could not load previous submission:', err.message)
+      }
+      loadCodingExercise(exercise, container, hintsData, previousSubmission)
     }
 
     // Update hint badge and box
@@ -261,7 +286,12 @@ async function loadExercise(exerciseId, btn) {
   }
 }
 
-function loadCodingExercise(exercise, container, hintsData) {
+function loadCodingExercise(exercise, container, hintsData, previousSubmission) {
+  const hasPrevious = !!previousSubmission
+  const codeToShow = hasPrevious
+    ? previousSubmission.submissionText
+    : (exercise.starterCode || '# Write your solution here')
+
   container.innerHTML = `
     <div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:12px;">
       <div>
@@ -276,10 +306,20 @@ function loadCodingExercise(exercise, container, hintsData) {
         ${exStatusBadge(exercise.status)}
       </div>
     </div>
+    ${hasPrevious ? `
+    <div class="alert ${previousSubmission.score >= 70 ? 'alert-green' : 'alert-amber'}" style="margin-bottom:12px;">
+      <div style="font-size:13px;font-weight:600;">
+        Previous attempt · ${previousSubmission.status === 'GRADED' ? `Score: ${previousSubmission.score}%` : 'Submitted, awaiting grading'}
+        · Attempt ${previousSubmission.attemptCount}
+      </div>
+      ${previousSubmission.feedback ? `<div style="font-size:12px;margin-top:4px;">${escHtml(previousSubmission.feedback)}</div>` : ''}
+    </div>` : ''}
     <div class="code-editor" contenteditable="true" style="outline:none;min-height:160px;"
-      id="code-input-${exercise.id}">${escHtml(exercise.starterCode || '# Write your solution here')}</div>
+      id="code-input-${exercise.id}">${escHtml(codeToShow)}</div>
     <div style="display:flex;gap:8px;margin-top:12px;">
-      <button class="btn btn-primary btn-sm" onclick="submitCodingAnswer(${exercise.id})">▶ Submit</button>
+      <button class="btn btn-primary btn-sm" onclick="submitCodingAnswer(${exercise.id})">
+        ▶ ${hasPrevious ? 'Resubmit' : 'Submit'}
+      </button>
       <button class="btn btn-secondary btn-sm" onclick="getHint(${exercise.id})"
         ${hintsData.hintsRemaining === 0 ? 'disabled' : ''}>
         💡 ${hintsData.hintsRemaining === 0 ? 'No hints remaining' : 'Get Hint'}
@@ -293,7 +333,22 @@ function loadCodingExercise(exercise, container, hintsData) {
 async function loadMCQExercise(exercise, container, hintsData) {
   try {
     const questions = await apiCall(`/mcq/questions/${exercise.id}`)
-    
+
+    // NEW — fetch this student's previous answers for this exercise
+    let previousAnswersByQuestion = {}
+    let previousSubmission = null
+    try {
+      const previousAnswers = await apiCall(`/mcq/answers/${exercise.id}`)
+      previousAnswers.forEach(a => { previousAnswersByQuestion[a.questionId] = a.optionId })
+
+      const mySubmissions = await apiCall('/submissions/my')
+      previousSubmission = mySubmissions.find(s => s.exerciseId === exercise.id) || null
+    } catch (err) {
+      console.warn('Could not load previous MCQ answers:', err.message)
+    }
+
+    const hasPrevious = Object.keys(previousAnswersByQuestion).length > 0
+
     container.innerHTML = `
       <div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:16px;">
         <div>
@@ -302,23 +357,33 @@ async function loadMCQExercise(exercise, container, hintsData) {
         </div>
         <span class="badge badge-teal">MCQ</span>
       </div>
+      ${hasPrevious && previousSubmission ? `
+      <div class="alert ${previousSubmission.score >= 70 ? 'alert-green' : 'alert-amber'}" style="margin-bottom:16px;">
+        <div style="font-size:13px;font-weight:600;">
+          Previous attempt · Score: ${previousSubmission.score}% · Attempt ${previousSubmission.attemptCount}
+        </div>
+      </div>` : ''}
       <div id="mcq-questions-${exercise.id}">
         ${questions.map((q, qi) => `
           <div style="margin-bottom:20px;">
-            <div style="font-size:13px;font-weight:600;margin-bottom:10px;">${qi + 1}. ${q.questionText}</div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:10px;">${qi + 1}. ${escHtml(q.questionText)}</div>
             <div style="display:flex;flex-direction:column;gap:8px;">
               ${q.options.map(opt => `
                 <label style="display:flex;align-items:center;gap:10px;padding:10px 14px;
                   border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;"
                   onmouseover="this.style.borderColor='var(--teal)'"
                   onmouseout="this.style.borderColor='var(--border)'">
-                  <input type="radio" name="q-${q.id}" value="${opt.id}" style="accent-color:var(--teal);"/>
+                  <input type="radio" name="q-${q.id}" value="${opt.id}"
+                    ${previousAnswersByQuestion[q.id] === opt.id ? 'checked' : ''}
+                    style="accent-color:var(--teal);"/>
                   ${escHtml(opt.optionText)}
                 </label>`).join('')}
             </div>
           </div>`).join('')}
       </div>
-      <button class="btn btn-primary" onclick="submitMCQAnswers(${exercise.id})">Submit Answers</button>
+      <button class="btn btn-primary" onclick="submitMCQAnswers(${exercise.id})">
+        ${hasPrevious ? 'Resubmit Answers' : 'Submit Answers'}
+      </button>
       <div id="mcq-result-${exercise.id}" class="hidden" style="margin-top:12px;"></div>`
   } catch (err) {
     container.innerHTML = `<div style="color:var(--red);">Failed to load questions: ${err.message}</div>`
@@ -552,6 +617,7 @@ function runCode() {
 async function leaveSession() {
   stopPolling('studentActivity')   
   stopPolling('labExercises')
+  stopPolling('labSessionStatus')
   if (!currentCourseId) return
   try {
     await apiCall('/progress/logout', 'PATCH', { courseId: currentCourseId })

@@ -106,6 +106,11 @@ router.post('/submit', auth(['STUDENT']), async (req, res) => {
       return res.status(404).json({ error: 'No questions found for this exercise' })
     }
 
+    const questionIds = questions.map(q => q.id)
+    await prisma.answer.deleteMany({
+      where: { studentId: student.id, questionId: { in: questionIds } }
+    })
+
     // Grade each answer
     let correctCount = 0
     const gradedAnswers = await Promise.all(answers.map(async (a) => {

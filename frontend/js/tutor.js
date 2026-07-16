@@ -313,12 +313,17 @@ async function dismissHelp(studentId) {
 }
 
 // ============================================================ SESSION EXERCISES ============================================================
+let trackedSessionStatus = null
+
 async function goToSession5Exercises(courseId) {
   currentCourseId = courseId
 
   const courses = await apiCall('/courses')
   const course = courses.find(c => c.id === courseId)
-  if (course) updateSessionStatusUI(course)
+  if (course)  {
+    updateSessionStatusUI(course)
+    trackedSessionStatus = course.status   
+  }
 
   await loadTutorExercises(courseId)
   showTutorView('session5-exercises', document.querySelectorAll('#page-tutor .nav-item')[1])
@@ -327,6 +332,11 @@ async function goToSession5Exercises(courseId) {
     const freshCourses = await apiCall('/courses')
     const freshCourse = freshCourses.find(c => c.id === courseId)
     if (freshCourse) {
+      if (trackedSessionStatus === 'LIVE' && freshCourse.status === 'DONE') {
+        showToast(`✓ "${freshCourse.courseName}" session has ended — duration reached.`, 'success')
+      }
+      trackedSessionStatus = freshCourse.status
+
       updateSessionStatusUI(freshCourse)
       await loadSessionExerciseSummary(freshCourse)
     }

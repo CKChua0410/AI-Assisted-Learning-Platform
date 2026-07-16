@@ -119,6 +119,35 @@ function stopAllPolling() {
   Object.keys(activePolls).forEach(stopPolling)
 }
 
+// ============================================================ NOTIFICATIONS ============================================================
+function showToast(message, type = 'info') {
+  const colors = {
+    info:    { bg: '#1e293b', text: 'white' },
+    success: { bg: 'var(--green)', text: 'white' },
+    warning: { bg: 'var(--amber)', text: 'white' }
+  }
+  const style = colors[type] || colors.info
+
+  const toast = document.createElement('div')
+  toast.textContent = message
+  toast.style.cssText = `
+    position:fixed; top:20px; right:20px; z-index:9999;
+    background:${style.bg}; color:${style.text};
+    padding:14px 20px; border-radius:10px;
+    font-size:13px; font-weight:500;
+    box-shadow:0 8px 24px rgba(0,0,0,0.2);
+    max-width:340px;
+    animation: toastIn 0.25s ease-out;
+  `
+  document.body.appendChild(toast)
+
+  setTimeout(() => {
+    toast.style.transition = 'opacity 0.3s ease'
+    toast.style.opacity = '0'
+    setTimeout(() => toast.remove(), 300)
+  }, 5000)
+}
+
 // ============================================================ GLOBAL EXPORTS ============================================================
 window.loadStudentLab         = loadStudentLab
 window.goToSession5Exercises  = goToSession5Exercises

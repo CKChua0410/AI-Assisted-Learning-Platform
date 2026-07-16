@@ -120,3 +120,8 @@ code, .mono { font-family: 'DM Mono', monospace; }
 .code-tab { padding: 5px 14px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--slate); border: none; background: none; }
 .code-tab.active { background: white; color: var(--navy); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 .code-block { background: #1e293b; border-radius: 10px; padding: 16px; font-family: 'DM Mono', monospace; font-size: 12px; color: #e2e8f0; line-height: 1.7; overflow-x: auto; white-space: pre; }
+
+@keyframes toastIn {
+  from { transform: translateX(20px); opacity: 0; }
+  to   { transform: translateX(0); opacity: 1; }
+}
