@@ -289,4 +289,26 @@ router.get('/sessions-overview', auth(['LECTURER']), async (req, res) => {
   }
 })
 
+router.get('/course/:courseId/completion', auth(), async (req, res) => {
+  try {
+    const courseId = parseInt(req.params.courseId)
+    const exercises = await prisma.exercise.findMany({
+      where: { courseId },
+      orderBy: { orderIndex: 'asc' }
+    })
+    const totalStudents = await prisma.enrollment.count({ where: { courseId } })
+
+    const exerciseStats = await Promise.all(exercises.map(async (ex) => {
+      const completedCount = await prisma.submission.count({
+        where: { exerciseId: ex.id, status: 'GRADED' }
+      })
+      return { exerciseId: ex.id, completedCount }
+    }))
+
+    res.json({ totalStudents, exerciseStats })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 module.exports = router

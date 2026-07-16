@@ -76,7 +76,7 @@ async function loadStudentDashboard() {
          </td></tr>`
     
     await loadAiFeedbackSummary()
-    
+
   } catch (err) {
     console.error('Failed to load dashboard:', err)
   }
@@ -195,6 +195,12 @@ async function loadStudentLab(courseId) {
       const course = await apiCall(`/courses/${courseId}`)   
       trackedLabSessionStatus = course.status
 
+      loadLabSessionHeader(course)          
+      updateSessionProgressUI(course)   
+      updateLabStatusBadge(course)    
+      await loadYourProgress(exercises)     
+      await loadClassProgress(courseId, exercises)
+
       // PATCH /api/progress/checkin — one-time check-in for this session
       await apiCall('/progress/checkin', 'PATCH', { courseId }).catch(err =>
         console.warn('Check-in failed:', err.message))
@@ -238,6 +244,7 @@ async function loadStudentLab(courseId) {
           stopPolling('labSessionStatus')
         }
         trackedLabSessionStatus = freshCourse.status
+        updateLabStatusBadge(freshCourse)   
       } catch (err) {
         console.warn('Session status check failed:', err.message)
       }
@@ -258,6 +265,22 @@ function renderLabTabs(exercises) {
       ${ex.status === 'LOCKED' ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>
       Exercise ${i + 1} ${ex.status === 'LOCKED' ? '🔒' : ''}
     </button>`).join('')
+}
+
+function updateLabStatusBadge(course) {
+  const badge = document.getElementById('sv-lab-status-badge')
+  if (!badge) return
+
+  if (course.status === 'LIVE') {
+    badge.innerHTML = `<span class="pulse-dot" style="background:white;width:6px;height:6px;"></span>LIVE`
+    badge.style.background = ''
+  } else if (course.status === 'DONE') {
+    badge.innerHTML = `COMPLETED`
+    badge.style.background = 'var(--green)'
+  } else if (course.status === 'UPCOMING') {
+    badge.innerHTML = `UPCOMING`
+    badge.style.background = 'var(--slate)'
+  }
 }
 
 async function loadExercise(exerciseId, btn) {
@@ -284,7 +307,7 @@ async function loadExercise(exerciseId, btn) {
     if (!container) { console.error('Exercise container not found'); return }
 
     if (exercise.exerciseType === 'MCQ' || exercise.exerciseType === 'QUIZ') {
-      await loadMCQExercise(exercise, container, hintsData)
+      await loadMCQExercise(exercise, container, hintsData, trackedLabSessionStatus)
     } else {
       let previousSubmission = null
       try {
@@ -293,7 +316,7 @@ async function loadExercise(exerciseId, btn) {
       } catch (err) {
         console.warn('Could not load previous submission:', err.message)
       }
-      loadCodingExercise(exercise, container, hintsData, previousSubmission)
+      loadCodingExercise(exercise, container, hintsData, previousSubmission, trackedLabSessionStatus)
     }
 
     // Update hint badge and box
@@ -313,11 +336,12 @@ async function loadExercise(exerciseId, btn) {
   }
 }
 
-function loadCodingExercise(exercise, container, hintsData, previousSubmission) {
+function loadCodingExercise(exercise, container, hintsData, previousSubmission, courseStatus) {
   const hasPrevious = !!previousSubmission
   const codeToShow = hasPrevious
     ? previousSubmission.submissionText
     : (exercise.starterCode || '# Write your solution here')
+  const isSessionDone = courseStatus === 'DONE'
 
   container.innerHTML = `
     <div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:12px;">
@@ -341,14 +365,19 @@ function loadCodingExercise(exercise, container, hintsData, previousSubmission) 
       </div>
       ${previousSubmission.feedback ? `<div style="font-size:12px;margin-top:4px;">${escHtml(previousSubmission.feedback)}</div>` : ''}
     </div>` : ''}
-    <div class="code-editor" contenteditable="true" style="outline:none;min-height:160px;"
-      id="code-input-${exercise.id}">${escHtml(codeToShow)}</div>
     <div style="display:flex;gap:8px;margin-top:12px;">
-      <button class="btn btn-primary btn-sm" onclick="submitCodingAnswer(${exercise.id})">
-        ▶ ${hasPrevious ? 'Resubmit' : 'Submit'}
-      </button>
+      ${isSessionDone
+        ? (previousSubmission?.feedback
+            ? `<button class="btn btn-primary btn-sm" onclick="viewFeedback(${exercise.id})">📄 View Feedback</button>`
+            : hasPrevious
+              ? `<button class="btn btn-secondary btn-sm" disabled>No feedback available yet</button>`
+              : `<button class="btn btn-secondary btn-sm" disabled>Session ended · Not submitted</button>`)
+        : `<button class="btn btn-primary btn-sm" onclick="submitCodingAnswer(${exercise.id})">
+            ▶ ${hasPrevious ? 'Resubmit' : 'Submit'}
+          </button>`
+      }
       <button class="btn btn-secondary btn-sm" onclick="getHint(${exercise.id})"
-        ${hintsData.hintsRemaining === 0 ? 'disabled' : ''}>
+        ${isSessionDone || hintsData.hintsRemaining === 0 ? 'disabled' : ''}>
         💡 ${hintsData.hintsRemaining === 0 ? 'No hints remaining' : 'Get Hint'}
       </button>
     </div>
@@ -357,11 +386,10 @@ function loadCodingExercise(exercise, container, hintsData, previousSubmission) 
              font-family:'DM Mono',monospace;font-size:12px;color:#86efac;"></div>`
 }
 
-async function loadMCQExercise(exercise, container, hintsData) {
+async function loadMCQExercise(exercise, container, hintsData, courseStatus) {
   try {
     const questions = await apiCall(`/mcq/questions/${exercise.id}`)
 
-    // NEW — fetch this student's previous answers for this exercise
     let previousAnswersByQuestion = {}
     let previousSubmission = null
     try {
@@ -375,6 +403,7 @@ async function loadMCQExercise(exercise, container, hintsData) {
     }
 
     const hasPrevious = Object.keys(previousAnswersByQuestion).length > 0
+    const isSessionDone = courseStatus === 'DONE'
 
     container.innerHTML = `
       <div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:16px;">
@@ -408,12 +437,102 @@ async function loadMCQExercise(exercise, container, hintsData) {
             </div>
           </div>`).join('')}
       </div>
-      <button class="btn btn-primary" onclick="submitMCQAnswers(${exercise.id})">
-        ${hasPrevious ? 'Resubmit Answers' : 'Submit Answers'}
-      </button>
+      ${isSessionDone ? `
+      <div class="alert alert-amber" style="margin-bottom:12px;">
+        <div style="font-size:13px;font-weight:600;">⏱ This lab session has ended. Submissions are closed.</div>
+      </div>` : ''}
+      ${isSessionDone
+        ? (hasPrevious
+            ? `<button class="btn btn-secondary btn-sm" disabled>Session ended · Answers locked</button>`
+            : `<button class="btn btn-secondary btn-sm" disabled>Session ended · Not submitted</button>`)
+        : `<button class="btn btn-primary" onclick="submitMCQAnswers(${exercise.id})">
+            ${hasPrevious ? 'Resubmit Answers' : 'Submit Answers'}
+          </button>`
+      }
       <div id="mcq-result-${exercise.id}" class="hidden" style="margin-top:12px;"></div>`
   } catch (err) {
     container.innerHTML = `<div style="color:var(--red);">Failed to load questions: ${err.message}</div>`
+  }
+}
+
+function loadLabSessionHeader(course) {
+  const titleEl = document.getElementById('sv-lab-title')
+  if (titleEl) {
+    titleEl.textContent = `${course.courseName} — Session ${course.sessionNumber}${course.topics ? ' — ' + course.topics : ''}`
+  }
+  const subtitleEl = document.getElementById('sv-lab-subtitle')
+  if (subtitleEl) {
+    const lecturerName = course.lecturer?.user?.name || 'TBD'
+    subtitleEl.textContent = `Instructor: ${lecturerName} · Duration: ${course.durationMins} min`
+  }
+}
+
+function updateSessionProgressUI(course) {
+  const elapsedMins = course.status === 'LIVE' && course.liveStartedAt
+    ? Math.max(0, Math.round((Date.now() - new Date(course.liveStartedAt).getTime()) / 60000))
+    : 0
+  const pct = course.durationMins > 0
+    ? Math.min(100, Math.round((elapsedMins / course.durationMins) * 100))
+    : 0
+
+  const elapsedEl = document.getElementById('sv-lab-elapsed')
+  if (elapsedEl) elapsedEl.textContent = `${elapsedMins} / ${course.durationMins} minutes elapsed`
+
+  const barEl = document.getElementById('sv-lab-progressbar')
+  if (barEl) barEl.style.width = `${pct}%`
+}
+
+async function loadYourProgress(exercises) {
+  const container = document.getElementById('sv-lab-your-progress')
+  if (!container) return
+  try {
+    const mySubmissions = await apiCall('/submissions/my')
+    container.innerHTML = exercises.map((ex, i) => {
+      const sub = mySubmissions.find(s => s.exerciseId === ex.id)
+      let statusText, bg, border, color
+      if (ex.status === 'LOCKED') {
+        statusText = 'Locked 🔒'; bg = 'var(--surface)'; border = 'var(--border)'; color = 'var(--slate)'
+      } else if (sub && sub.score !== null) {
+        statusText = `${sub.score}% ✓`; bg = 'var(--green-pale)'; border = '#bbf7d0'; color = 'var(--green)'
+      } else if (sub) {
+        statusText = 'In Progress'; bg = 'var(--amber-pale)'; border = '#fcd34d'; color = 'var(--amber)'
+      } else {
+        statusText = 'Not started'; bg = 'var(--surface)'; border = 'var(--border)'; color = 'var(--slate)'
+      }
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px;background:${bg};border-radius:8px;border:1px solid ${border};">
+          <span style="font-size:13px;font-weight:500;">Exercise ${i + 1}</span>
+          <span style="font-size:13px;font-weight:700;color:${color};">${statusText}</span>
+        </div>`
+    }).join('')
+  } catch (err) {
+    console.error('Failed to load your progress:', err)
+    container.innerHTML = '<div style="color:var(--red);font-size:13px;">Failed to load.</div>'
+  }
+}
+
+async function loadClassProgress(courseId, exercises) {
+  const container = document.getElementById('sv-lab-class-progress')
+  if (!container) return
+  try {
+    const data = await apiCall(`/analytics/course/${courseId}/completion`)
+    container.innerHTML = exercises.map((ex, i) => {
+      const stat = data.exerciseStats.find(e => e.exerciseId === ex.id)
+      const completed = stat?.completedCount || 0
+      const pct = data.totalStudents > 0 ? Math.round((completed / data.totalStudents) * 100) : 0
+      return `
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;margin-bottom:4px;">
+            <span>Exercise ${i + 1}</span><span>${completed}/${data.totalStudents}</span>
+          </div>
+          <div class="progress-wrap" style="background:#334155;">
+            <div class="progress-bar" style="width:${pct}%;background:var(--teal);"></div>
+          </div>
+        </div>`
+    }).join('')
+  } catch (err) {
+    console.error('Failed to load class progress:', err)
+    container.innerHTML = '<div style="color:#f87171;font-size:12px;">Failed to load.</div>'
   }
 }
 

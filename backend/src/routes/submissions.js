@@ -18,6 +18,15 @@ router.post('/', auth(['STUDENT']), async (req, res) => {
 
     if (!student) return res.status(404).json({ error: 'Student profile not found' })
 
+    const exercise = await prisma.exercise.findUnique({
+      where: { id: parseInt(exerciseId) },
+      include: { course: true }
+    })
+    if (!exercise) return res.status(404).json({ error: 'Exercise not found' })
+    if (exercise.course.status === 'DONE') {
+      return res.status(403).json({ error: 'This lab session has ended. Submissions are closed.' })
+    }
+
     const existing = await prisma.submission.findFirst({
       where: { exerciseId: parseInt(exerciseId), studentId: student.id }
     })
