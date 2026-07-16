@@ -56,6 +56,12 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
   try {
     const courseId = parseInt(req.params.courseId)
 
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { status: true }
+    })
+    const isSessionDone = course?.status === 'DONE'
+
     const enrolledCount = await prisma.enrollment.count({
       where: { courseId }
     })
@@ -94,20 +100,25 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
         ? submissions.reduce((sum, s) => sum + (s.score || 0), 0) / submissions.length
         : 0
 
-      const idleMins = p.isOnline && p.lastActiveAt
-        ? Math.floor((new Date() - new Date(p.lastActiveAt)) / 60000)
-        : null;
+      let idleMins, currentStatus
 
-      let currentStatus;
-
-      if (!p.isOnline) {
-        currentStatus = p.status;
-      } else if (idleMins >= 5) {
-        currentStatus = 'STRUGGLING';
-      } else if (p.status === 'STRUGGLING') {
-        currentStatus = 'ON_TRACK';
+      if (isSessionDone) {
+        idleMins = null
+        currentStatus = p.status
       } else {
-        currentStatus = p.status;
+        idleMins = p.isOnline && p.lastActiveAt
+          ? Math.floor((new Date() - new Date(p.lastActiveAt)) / 60000)
+          : null
+
+        if (!p.isOnline) {
+          currentStatus = p.status
+        } else if (idleMins >= 5) {
+          currentStatus = 'STRUGGLING'
+        } else if (p.status === 'STRUGGLING') {
+          currentStatus = 'ON_TRACK'
+        } else {
+          currentStatus = p.status
+        }
       }
 
       return {
