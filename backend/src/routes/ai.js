@@ -79,12 +79,34 @@ router.post('/teaching-plan', auth(['LECTURER']), async (req, res) => {
       return `- ${ex.title} (${ex.difficulty}): ${exGraded.length}/${totalStudents} completed, avg score ${Math.round(exAvg)}%, ${exHints.length} hints used${topError ? `, most common error: "${topError[0]}" (${topError[1]} students)` : ''}`
     }).join('\n')
 
-    // Struggling students details
+    // Full class roster — every enrolled student, not just struggling ones, so the
+    // AI can reference specific students by name across the whole class
+    const studentRoster = sessionProgress.map(p => {
+      const studentSubs = allSubmissions.filter(s => s.studentId === p.studentId)
+      const studentHints = allHints.filter(h => h.studentId === p.studentId)
+      return `- ${p.student.user.name} (${p.student.seatNumber || 'no seat'}) [${p.status}]: ${Math.round(p.overallScore)}% avg, ${studentSubs.length} submissions, ${studentHints.length} hints used`
+    }).join('\n')
+
+    // Seperated struggling students details for AI to prioritise 
     const strugglingDetails = strugglingStudents.map(p => {
       const studentSubs = allSubmissions.filter(s => s.studentId === p.studentId)
       const studentHints = allHints.filter(h => h.studentId === p.studentId)
       return `- ${p.student.user.name} (${p.student.seatNumber || 'no seat'}): ${studentSubs.length} submissions, ${studentHints.length} hints used, idle ${Math.floor((new Date() - new Date(p.lastActiveAt)) / 60000)} mins`
     }).join('\n')
+
+    // Per-student AI feedback already given on their submissions — gives the plan
+    // concrete, individual talking points instead of only aggregate numbers.
+    // Capped at 30 entries to keep the prompt within a reasonable token budget.
+    const feedbackByStudent = allSubmissions
+      .filter(s => s.feedback)
+      .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
+      .slice(0, 30)
+      .map(s => {
+        const p = sessionProgress.find(sp => sp.studentId === s.studentId)
+        const name = p ? p.student.user.name : `Student #${s.studentId}`
+        return `- ${name} — "${s.exercise.title}": ${s.feedback}`
+      })
+      .join('\n')
 
     // Build class context
     const classContext = `
@@ -104,15 +126,21 @@ STUDENT SUMMARY:
 EXERCISE BREAKDOWN:
 ${exerciseStats || 'No exercises yet.'}
 
-STRUGGLING STUDENTS:
+FULL CLASS ROSTER:
+${studentRoster || 'No students enrolled yet.'}
+
+STRUGGLING STUDENTS (priority detail):
 ${strugglingDetails || 'No struggling students detected.'}
+
+AI FEEDBACK GIVEN TO STUDENTS ON THEIR SUBMISSIONS (most recent first):
+${feedbackByStudent || 'No feedback generated yet.'}
     `.trim()
 
     // Plan type instructions
     const planInstructions = {
       immediate: `Generate an IMMEDIATE INTERVENTION PLAN for right now during the current lab session. Include:
 1. Priority action list — who to help first with seat locations
-2. Specific talking points and questions to ask each struggling student
+2. Specific talking points and questions to ask each struggling student, drawing on their actual feedback history where available
 3. A recommended group intervention if many students share the same issue
 4. How to manage advanced students during this time
 Use clear priority labels: URGENT / HIGH / MEDIUM.`,
@@ -121,13 +149,13 @@ Use clear priority labels: URGENT / HIGH / MEDIUM.`,
 1. Recommended session objectives based on current gaps
 2. Suggested lesson structure with time allocation
 3. Specific exercises to prepare
-4. Differentiated activities for struggling vs advanced students
+4. Differentiated activities for struggling vs advanced students, naming students where the data supports it
 5. Key checkpoints during the session`,
 
       weekly: `Generate a 2-WEEK ADAPTIVE CURRICULUM PLAN. Include Week 1 and Week 2 with:
 - Learning objectives per session
 - Topics and exercise types
-- Differentiated paths for struggling and advanced students
+- Differentiated paths for struggling and advanced students, naming students where the data supports it
 - Assessment checkpoints
 - Peer learning opportunities`
     }
@@ -145,16 +173,10 @@ TASK: ${planInstructions[planType]}${focusInstruction}
 FORMAT:
 - Use clear section headings
 - Be specific and actionable
-- Reference actual student names and data where relevant
+- Reference actual student names, scores, and feedback content where relevant — do not invent names or details not present in the data above
 - End with a "Key Metric to Watch" section`
 
     const plan = await chat(prompt, 'You are an expert educational consultant that gives specific, data-driven teaching recommendations.')
-
-    // Save the generated plan to database
-    await prisma.course.update({
-      where: { id: parseInt(courseId) },
-      data: { topics: course.topics } // keep topics, just confirming save
-    })
 
     res.json({
       planType,
