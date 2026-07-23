@@ -45,12 +45,19 @@ function showStudentView(view, btn) {
 // ============================================================ STUDENT DASHBOARD ============================================================
 async function loadStudentDashboard() {
   try {
-    const data = await apiCall('/analytics/my')
+    const [data, courses] = await Promise.all([
+      apiCall('/analytics/my'),
+      apiCall('/courses')
+    ])
+
+    renderPerformanceAnalysis(data)
 
     const statCards = document.querySelectorAll('#sv-dashboard .stat-grid .stat-card')
     statCards[0].querySelector('.stat-value').textContent = `${Math.round(data.overview.avgScore)}%`
     statCards[1].querySelector('.stat-value').textContent = `${data.overview.completedExercises}`
     statCards[2].querySelector('.stat-value').textContent = `${data.overview.totalHintsUsed}`
+    statCards[3].querySelector('.stat-value').textContent =
+      `${courses.filter(c => c.status === 'DONE').length}`
 
     const tbody = document.querySelector('#sv-dashboard table tbody')
     tbody.innerHTML = data.exerciseBreakdown && data.exerciseBreakdown.length > 0
@@ -80,6 +87,35 @@ async function loadStudentDashboard() {
   } catch (err) {
     console.error('Failed to load dashboard:', err)
   }
+}
+
+function renderPerformanceAnalysis(data) {
+  const strengthsEl  = document.getElementById('dashboard-strengths-list')
+  const weaknessesEl = document.getElementById('dashboard-weaknesses-list')
+  if (!strengthsEl || !weaknessesEl) return
+
+  const topStrengths  = [...data.strengths].sort((a, b) => b.score - a.score).slice(0, 2)
+  const topWeaknesses = [...data.weaknesses].sort((a, b) => a.score - b.score).slice(0, 2)
+
+  strengthsEl.innerHTML = topStrengths.length > 0
+    ? topStrengths.map(s => performanceBarHtml(s.title, s.score, 'var(--green)')).join('')
+    : '<div style="font-size:12px;color:var(--slate);">Complete more exercises to see strengths.</div>'
+
+  weaknessesEl.innerHTML = topWeaknesses.length > 0
+    ? topWeaknesses.map(w => performanceBarHtml(w.title, w.score, w.score < 40 ? 'var(--red)' : 'var(--amber)')).join('')
+    : '<div style="font-size:12px;color:var(--slate);">No weak areas detected yet.</div>'
+}
+
+function performanceBarHtml(title, score, color) {
+  return `
+    <div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+        <span>${title}</span><span style="color:${color};font-weight:600;">${score}%</span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar" style="width:${score}%;background:${color};"></div>
+      </div>
+    </div>`
 }
 
 // ============================================================ SESSION LIST ============================================================

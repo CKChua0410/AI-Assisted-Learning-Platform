@@ -5,6 +5,8 @@ const { chat } = require('../lib/groq')
 
 const router = express.Router()
 
+const feedbackSummaryCache = new Map()
+
 // POST - generate teaching plan for a course
 router.post('/teaching-plan', auth(['LECTURER']), async (req, res) => {
   const { courseId, planType, focusAreas } = req.body
@@ -322,6 +324,11 @@ router.get('/my-feedback-summary', auth(['STUDENT']), async (req, res) => {
       return res.json({ alerts: [], generatedAt: new Date() })
     }
 
+    const cached = feedbackSummaryCache.get(student.id)
+    if (cached && cached.submissionCount === submissions.length) {
+      return res.json({ alerts: cached.alerts, generatedAt: cached.generatedAt, cached: true })
+    }
+
     const dataContext = submissions.map(s =>
       `- Session ${s.exercise.course.sessionNumber} (${s.exercise.course.courseName}) — "${s.exercise.title}" (${s.exercise.difficulty}): score=${s.score ?? 'ungraded'}%, attempts=${s.attemptCount}, feedback="${s.feedback}"`
     ).join('\n')
@@ -349,7 +356,10 @@ Rules:
       console.error('Bad AI feedback-summary JSON:', raw)
     }
 
-    res.json({ alerts, generatedAt: new Date() })
+    const generatedAt = new Date()
+    feedbackSummaryCache.set(student.id, { alerts, generatedAt, submissionCount: submissions.length })
+
+    res.json({ alerts, generatedAt })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
