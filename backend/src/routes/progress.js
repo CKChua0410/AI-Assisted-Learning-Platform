@@ -70,6 +70,10 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
       where: { courseId, checkedInAt: { not: null } }
     })
 
+    const totalExercises = await prisma.exercise.count({
+      where: { courseId, status: { not: 'LOCKED' } }
+    })
+
     const progress = await prisma.sessionProgress.findMany({
       where: { courseId },
       include: {
@@ -100,11 +104,14 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
         ? submissions.reduce((sum, s) => sum + (s.score || 0), 0) / submissions.length
         : 0
 
+      const gradedCount = submissions.filter(s => s.status === 'GRADED').length
+      const hasCompletedAllExercises = totalExercises > 0 && gradedCount >= totalExercises
+
       let idleMins, currentStatus
 
-      if (isSessionDone) {
+      if (isSessionDone || hasCompletedAllExercises) {
         idleMins = null
-        currentStatus = p.status
+        currentStatus = hasCompletedAllExercises && !isSessionDone ? 'ON_TRACK' : p.status
       } else {
         idleMins = p.isOnline && p.lastActiveAt
           ? Math.floor((new Date() - new Date(p.lastActiveAt)) / 60000)
