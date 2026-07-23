@@ -57,7 +57,7 @@ async function loadTutorDashboard() {
       console.warn('No live course found')
       document.querySelector('#tv-dashboard .scroll-list').innerHTML =
         '<div style="padding:12px 0;text-align:center;color:var(--slate);font-size:13px;">No live session right now.</div>'
-      document.getElementById('exercise-completion-overview').innerHTML =
+      document.getElementById('lab-session-completion-overview').innerHTML =
         '<div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">No live session right now.</div>'
       return
     }
@@ -161,7 +161,7 @@ async function loadLabSessionCompletionOverview() {
 }
 
 async function loadAiAlerts(courseId, containerId = 'ai-alerts-list') {
-  const container = document.getElementById('ai-alerts-list')
+  const container = document.getElementById(containerId) 
   if (!container) return
   try {
     const { alerts } = await apiCall(`/ai/alerts/${courseId}`)
@@ -235,9 +235,9 @@ async function loadTutorSessionStats() {
 
 async function loadLiveMonitor() {
   try {
+    const courses = await apiCall('/courses')
     if (!currentCourseId) {
       // GET /api/courses to find live course
-      const courses = await apiCall('/courses')
       const liveCourse = courses.find(c => c.status === 'LIVE')
       if (!liveCourse) {
         document.querySelector('#tv-live .scroll-list').innerHTML =
@@ -247,7 +247,6 @@ async function loadLiveMonitor() {
       currentCourseId = liveCourse.id
     }
 
-    const courses = await apiCall('/courses')
     const course = courses.find(c => c.id === currentCourseId)
 
     // GET /api/progress/course/:courseId
@@ -318,12 +317,11 @@ async function loadLiveMonitor() {
 }
 
 async function goToLiveMonitorAndSelect(studentId) {
-  await goToLiveMonitor()
+  showTutorView('live', document.querySelectorAll('#page-tutor .nav-item')[1])
+  await loadLiveMonitor()
   // Wait briefly for loadLiveMonitor's DOM render to finish
-  setTimeout(() => {
-    const row = document.querySelector(`.student-row[onclick*="studentId&quot;:${studentId}"]`)
-    if (row) row.click()
-  }, 300)
+  const row = document.querySelector(`.student-row[onclick*="studentId&quot;:${studentId}"]`)
+  if (row) row.click()
 }
 
 function selectStudentDetail(row, student) {
@@ -859,7 +857,7 @@ function addMcqQuestion() {
     <button type="button" class="btn btn-secondary btn-sm" onclick="addMcqOption(this)">+ Add Option</button>
   `
   list.appendChild(block)
-  addMcqOption(block.querySelector('.ef-options-list').nextElementSibling ? null : null) // placeholder, replaced below
+  addMcqOption(null) // placeholder, replaced below
   addMcqOption(block.querySelector('button[onclick^="addMcqOption"]'))
   addMcqOption(block.querySelector('button[onclick^="addMcqOption"]'))
   renumberQuestions()
