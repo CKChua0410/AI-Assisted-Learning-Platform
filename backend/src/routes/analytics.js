@@ -291,26 +291,28 @@ router.get('/sessions-overview', auth(['LECTURER']), async (req, res) => {
         }
       }
 
-      const gradedSubmissions = await prisma.submission.count({
-        where: {
-          exercise: { courseId: course.id },
-          status: 'GRADED'
-        }
+      const exerciseIds = course.exercises.map(ex => ex.id)
+      const gradedSubmissions = await prisma.submission.findMany({
+        where: { exerciseId: { in: exerciseIds }, status: 'GRADED' },
+        select: { studentId: true, exerciseId: true }
       })
 
-      const totalPossible = totalStudents * totalExercises
-      const completionPct = totalPossible > 0
-        ? Math.round((gradedSubmissions / totalPossible) * 100)
-        : 0
+      const completedExercisesByStudent = {}
+      for (const sub of gradedSubmissions) {
+        completedExercisesByStudent[sub.studentId] = (completedExercisesByStudent[sub.studentId] || 0) + 1
+      }
+
+      const completedStudents = Object.values(completedExercisesByStudent)
+        .filter(count => count === totalExercises).length
 
       return {
         courseId: course.id,
         sessionNumber: course.sessionNumber,
         courseName: course.courseName,
         status: course.status,
-        completedCount: gradedSubmissions,
-        totalPossible,
-        completionPct
+        completedCount: completedStudents,
+        totalPossible: totalStudents,
+        completionPct: Math.round((completedStudents / totalStudents) * 100)
       }
     }))
 

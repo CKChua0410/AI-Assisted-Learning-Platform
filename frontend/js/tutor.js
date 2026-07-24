@@ -178,9 +178,9 @@ async function loadAiAlerts(courseId, containerId = 'ai-alerts-list') {
           const text = a.severity === 'urgent' ? '#991b1b' : a.severity === 'warning' ? '#78350f' : '#15803d'
           const btn = a.severity !== 'info'
             ? `<button class="btn ${a.severity === 'urgent' ? 'btn-danger' : ''} btn-sm"
-                 style="flex-shrink:0;margin-left:12px;${a.severity === 'warning' ? 'background:var(--amber-pale);color:#92400e;' : ''}"
-                 onclick="goToLiveMonitorAndSelect(${a.studentIds?.[0] ?? 'null'})">
-                 ${a.severity === 'urgent' ? 'Assist' : 'Review'}</button>` : ''
+                style="flex-shrink:0;margin-left:12px;${a.severity === 'warning' ? 'background:var(--amber-pale);color:#92400e;' : ''}"
+                data-student-id="${a.studentIds?.[0]?.studentId ?? a.studentIds?.[0] ?? ''}">
+                ${a.severity === 'urgent' ? 'Assist' : 'Review'}</button>` : ''
           return `<div class="alert ${cls}" style="margin-bottom:10px;">
             <div style="display:flex;justify-content:space-between;align-items:start;">
               <div>
@@ -190,6 +190,12 @@ async function loadAiAlerts(courseId, containerId = 'ai-alerts-list') {
             </div></div>`
         }).join('')
       : '<div style="text-align:center;color:var(--slate);font-size:13px;padding:12px 0;">No alerts right now — class looks good.</div>'
+    container.querySelectorAll('button[data-student-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.studentId
+        if (id) goToLiveMonitorAndSelect(parseInt(id))
+      })
+    })
   } catch (err) {
     console.error('Failed to load AI alerts:', err)
     container.innerHTML = '<div style="text-align:center;color:var(--red);font-size:13px;">Failed to load alerts.</div>'
@@ -198,6 +204,7 @@ async function loadAiAlerts(courseId, containerId = 'ai-alerts-list') {
 
 // ============================================================ LIVE MONITOR ============================================================
 async function goToLiveMonitor() {
+  currentCourseId = null
   showTutorView('live', document.querySelectorAll('#page-tutor .nav-item')[1])
 }
 
@@ -269,6 +276,20 @@ async function loadLiveMonitor() {
 
       document.getElementById('tv-live-subtitle').textContent =
         `${monitor.summary.present} students active · Session: ${elapsedMins}/${course.durationMins} min`
+
+      const badgeEl = document.getElementById('tv-live-status-badge')
+        if (badgeEl) {
+          if (course.status === 'LIVE') {
+            badgeEl.innerHTML = `<span class="pulse-dot" style="background:white;width:6px;height:6px;"></span>LIVE`
+            badgeEl.style.background = ''
+          } else if (course.status === 'DONE') {
+            badgeEl.innerHTML = 'COMPLETED'
+            badgeEl.style.background = 'var(--green)'
+          } else {
+            badgeEl.innerHTML = 'UPCOMING'
+            badgeEl.style.background = 'var(--slate)'
+          }
+        }
     }
 
     document.getElementById('tv-live-struggling').textContent =
@@ -323,8 +344,16 @@ async function loadLiveMonitor() {
 }
 
 async function goToLiveMonitorAndSelect(studentId) {
-  showTutorView('live', document.querySelectorAll('#page-tutor .nav-item')[1])
+  stopAllPolling()
+  const views = ['tv-dashboard','tv-sessions','tv-session5-exercises','tv-exercise-detail','tv-live','tv-students','tv-teachingplan']
+  views.forEach(id => document.getElementById(id)?.classList.add('hidden'))
+  document.getElementById('tv-live')?.classList.remove('hidden')
+  document.querySelectorAll('#page-tutor .nav-item').forEach(b => b.classList.remove('active'))
+  document.querySelectorAll('#page-tutor .nav-item')[1]?.classList.add('active')
+
   await loadLiveMonitor()
+  startPolling('liveMonitor', loadLiveMonitor, 30000)  // now starts AFTER, doesn't double-fire
+  
   // Wait briefly for loadLiveMonitor's DOM render to finish
   const row = document.querySelector(`.student-row[onclick*="studentId&quot;:${studentId}"]`)
   if (row) row.click()
@@ -753,6 +782,10 @@ function updateSessionStatusUI(course) {
       badge.classList.remove('hidden')
     }
   }
+
+  const monitorBtn = document.getElementById('tv-session-monitor-btn')
+  if (monitorBtn) monitorBtn.style.display = course.status === 'LIVE' ? '' : 'none'
+
 }
 
 async function showEnrollModal() {
