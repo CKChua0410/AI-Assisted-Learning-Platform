@@ -1,11 +1,60 @@
 const express = require('express')
 const prisma = require('../lib/prisma')
 const auth = require('../middleware/auth')
-const { chat } = require('../lib/groq')
+const { chat, chatJson } = require('../lib/groq')
 
 const router = express.Router()
 
 const feedbackSummaryCache = new Map()
+
+router.post('/generate-exercise', auth(['LECTURER']), async (req, res) => {
+  try {
+    const { courseId, exerciseType } = req.body  // 'CODING' | 'MCQ'
+    const course = await prisma.course.findUnique({ where: { id: courseId } })
+    if (!course) return res.status(404).json({ error: 'Session not found' })
+
+    const prompt = exerciseType === 'MCQ'
+      ? `You are creating a beginner Python multiple-choice quiz question for a lab session.
+Session name: ${course.courseName}
+Topics: ${course.topics || 'general programming fundamentals'}
+
+Generate ONE MCQ exercise with 2-3 questions. Respond ONLY with valid JSON, no markdown:
+{
+  "title": "short exercise title",
+  "description": "1-2 sentence intro for the student",
+  "difficulty": "Easy" | "Medium" | "Hard",
+  "questions": [
+    { "questionText": "...", "options": [{"optionText":"...", "isCorrect":true}, {"optionText":"...", "isCorrect":false}, ...] }
+  ]
+}`
+      : `You are creating a beginner Python programming exercise for a lab session.
+Session name: ${course.courseName}
+Topics: ${course.topics || 'general programming fundamentals'}
+
+Generate ONE coding exercise. Respond ONLY with valid JSON, no markdown, no explanation:
+{
+  "title": "short exercise title",
+  "description": "clear instructions for the student, 1-3 sentences",
+  "difficulty": "Easy" | "Medium" | "Hard",
+  "starterCode": "python starter code with a comment placeholder, no solution",
+  "expectedOutput": "expected stdout if the student solves it correctly"
+}
+
+Important: the starterCode value must be a single JSON string — replace every line break in the code with \\n and every double quote with \\". Do not include literal newlines inside any string value.`
+
+    let draft
+    try {
+      draft = await chatJson(prompt, 'You are an experienced programming instructor designing beginner-friendly exercises. Output valid JSON only.')
+    } catch (e) {
+      console.error('Bad AI generate-exercise JSON:', e.raw)
+      return res.status(502).json({ error: 'AI returned an unparsable response. Please try again.' })
+    }
+
+    res.json(draft)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
 
 // POST - generate teaching plan for a course
 router.post('/teaching-plan', auth(['LECTURER']), async (req, res) => {

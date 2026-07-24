@@ -877,6 +877,50 @@ function toggleExerciseTypeFields() {
   }
 }
 
+async function aiGenerateExercise() {
+  if (!currentCourseId) { alert('No session selected'); return }
+  const type = document.getElementById('ef-type').value // 'Live Coding' | 'MCQ'
+  const exerciseType = type === 'MCQ' ? 'MCQ' : 'CODING'
+
+  const btn = document.getElementById('ai-generate-btn')
+  btn.disabled = true
+  btn.textContent = 'Generating...'
+
+  try {
+    const draft = await apiCall('/ai/generate-exercise', 'POST', { courseId: currentCourseId, exerciseType })
+
+    document.getElementById('ef-title').value = draft.title || ''
+    document.getElementById('ef-description').value = draft.description || ''
+    document.getElementById('ef-difficulty').value = draft.difficulty || 'Easy'
+
+    if (exerciseType === 'MCQ') {
+      document.getElementById('ef-questions-list').innerHTML = '' // clear existing blocks
+      draft.questions.forEach(q => {
+        addMcqQuestion() // creates a block with 2 default option rows
+        const block = document.querySelector('#ef-questions-list .mcq-question-block:last-child')
+        block.querySelector('.ef-question-text').value = q.questionText
+
+        const optionsList = block.querySelector('.ef-options-list')
+        optionsList.innerHTML = '' // clear the 2 defaults, rebuild from AI options
+        q.options.forEach((opt, i) => {
+          addMcqOption(block.querySelector('button[onclick^="addMcqOption"]'))
+          const row = optionsList.children[optionsList.children.length - 1]
+          row.querySelector('.ef-option-text').value = opt.optionText
+          if (opt.isCorrect) row.querySelector('input[type="radio"]').checked = true
+        })
+      })
+    } else {
+      document.getElementById('ef-starterCode').value = draft.starterCode || ''
+      document.getElementById('ef-expectedOutput').value = draft.expectedOutput || ''
+    }
+  } catch (err) {
+    alert('Failed to generate exercise: ' + err.message)
+  }
+
+  btn.disabled = false
+  btn.textContent = '✨ AI-Generate'
+}
+
 function addMcqQuestion() {
   const list = document.getElementById('ef-questions-list')
   const qIdx = list.children.length
