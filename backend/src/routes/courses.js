@@ -20,6 +20,8 @@ router.post('/', auth(['LECTURER']), async (req, res) => {
       return res.status(404).json({ error: 'Lecturer profile not found' })
     }
 
+    const newSessionNumber = sessionNumber || 1
+
     const course = await prisma.course.create({
       data: {
         courseCode,
@@ -30,32 +32,59 @@ router.post('/', auth(['LECTURER']), async (req, res) => {
         sessionDate: sessionDate ? new Date(sessionDate) : null,
         durationMins: durationMins || 120,
         topics: topics || null,
-        sessionNumber: sessionNumber || 1,
+        sessionNumber: newSessionNumber,
         status: status || 'UPCOMING'
       }
     })
 
-    // Auto-enroll students matching program + year, if provided
-    let autoEnrolledCount = 0
+    // Collect studentIds to enroll from all applicable sources, then dedupe.
+    const studentIdsToEnroll = new Set()
+
+    // Source 1: carry over enrollments from the previous session of this course
+    const previousSession = await prisma.course.findFirst({
+      where: {
+        courseCode,
+        sessionNumber: { lt: newSessionNumber }
+      },
+      orderBy: { sessionNumber: 'desc' }
+    })
+
+    if (previousSession) {
+      const previousEnrollments = await prisma.enrollment.findMany({
+        where: { courseId: previousSession.id },
+        select: { studentId: true }
+      })
+      previousEnrollments.forEach(e => studentIdsToEnroll.add(e.studentId))
+    }
+
+    // Source 2: explicit program/year targeting (existing behaviour, unchanged)
     if (targetProgram && targetYear) {
       const matchingStudents = await prisma.student.findMany({
         where: { program: targetProgram, year: parseInt(targetYear) },
         select: { id: true }
       })
-
-      if (matchingStudents.length > 0) {
-        await prisma.enrollment.createMany({
-          data: matchingStudents.map(s => ({
-            studentId: s.id,
-            courseId: course.id
-          })),
-          skipDuplicates: true
-        })
-        autoEnrolledCount = matchingStudents.length
-      }
+      matchingStudents.forEach(s => studentIdsToEnroll.add(s.id))
     }
 
-    res.status(201).json({ ...course, autoEnrolledCount })
+    if (studentIdsToEnroll.size > 0) {
+      await prisma.enrollment.createMany({
+        data: Array.from(studentIdsToEnroll).map(id => ({
+          studentId: id,
+          courseId: course.id
+        })),
+        skipDuplicates: true
+      })
+    }
+
+    const autoEnrolledCount = await prisma.enrollment.count({
+      where: { courseId: course.id }
+    })
+
+    res.status(201).json({
+      ...course,
+      autoEnrolledCount,
+      carriedOverFromSession: previousSession ? previousSession.sessionNumber : null
+    })
   } catch (err) {
     res.status(400).json({ error: err.message })
   }
