@@ -214,6 +214,36 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
       include: { student: { include: { user: true } } }
     })
 
+    // --- topicStats: aggregate scores by Course.topics across all sessions ---
+    const sessionsWithTopics = await prisma.course.findMany({
+      where: { topics: { not: null } },
+      include: {
+        exercises: {
+          include: { submissions: { where: { score: { not: null } } } }
+        }
+      }
+    })
+
+    const topicMap = {}
+    for (const session of sessionsWithTopics) {
+      const tags = session.topics.split(',').map(t => t.trim().toLowerCase()).filter(Boolean)
+      for (const ex of session.exercises) {
+        for (const sub of ex.submissions) {
+          for (const tag of tags) {
+            topicMap[tag] ??= { scores: [], strugglingStudents: new Set() }
+            topicMap[tag].scores.push(sub.score)
+            if (sub.score < 70) topicMap[tag].strugglingStudents.add(sub.studentId)
+          }
+        }
+      }
+    }
+
+    const topicStats = Object.entries(topicMap).map(([topic, v]) => ({
+      topic,
+      avgScore: Math.round(v.scores.reduce((a, b) => a + b, 0) / v.scores.length),
+      studentsBelow70: v.strugglingStudents.size
+    }))
+
     res.json({
       overview: {
         classAvgScore: Math.round(classAvg),
@@ -226,7 +256,8 @@ router.get('/course/:courseId', auth(['LECTURER']), async (req, res) => {
           seatNumber: p.student.seatNumber
         }))
       },
-      exerciseStats
+      exerciseStats,
+      topicStats
     })
   } catch (err) {
     res.status(500).json({ error: err.message })

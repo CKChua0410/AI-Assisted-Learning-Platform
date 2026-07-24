@@ -503,7 +503,9 @@
             <div class="page-title">Welcome, 
               <span id="t-greeting-name">Dr. Lim</span>
             </div>
-            <div class="page-subtitle">Class overview · Tuesday, 20 May 2026</div>
+            <div class="page-subtitle">Class overview · 
+              <span id="t-currentTime">--</span>
+            </div>
           </div>
           <button class="btn btn-primary" onclick="showTutorView('sessions', document.querySelectorAll('#page-tutor .nav-item')[1])">
             <span class="pulse-dot" style="background:white;"></span> Go to Live Monitor</button>
@@ -866,13 +868,154 @@
 
     <!-- Teaching Plans -->
     <div id="tv-teachingplan" class="hidden">
-      <div class="page-header"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;"><div><div class="page-title">Teaching Plan Recommendations</div><div class="page-subtitle">Data-driven session plans and intervention strategies powered by class analytics</div></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><div class="context-pill"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>48 students</div><div class="context-pill"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>72% avg progress</div><div class="context-pill" style="color:var(--red);"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>8 struggling</div></div></div></div>
-      <div class="card" style="margin-bottom:20px;"><div class="card-title">Generate Teaching Plan</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;"><div id="plan-opt-immediate" class="week-card" style="border-color:var(--purple);background:var(--purple-pale);cursor:pointer;" onclick="selectPlanType('immediate')"><div class="week-card-header"><span style="font-size:13px;font-weight:600;color:var(--purple);">🚨 Immediate Intervention</span><span class="badge badge-purple">Today</span></div><p style="font-size:12px;color:#6d28d9;">Actions for right now — which students need help, how to prioritise, what to say.</p></div><div id="plan-opt-next" class="week-card" style="cursor:pointer;" onclick="selectPlanType('next')"><div class="week-card-header"><span style="font-size:13px;font-weight:600;">📅 Next Session Plan</span><span class="badge badge-blue">Next Class</span></div><p style="font-size:12px;color:var(--slate);">Optimal topic order, exercises, and pacing based on current class gaps.</p></div><div id="plan-opt-weekly" class="week-card" style="cursor:pointer;" onclick="selectPlanType('weekly')"><div class="week-card-header"><span style="font-size:13px;font-weight:600;">📆 2-Week Curriculum</span><span class="badge badge-teal">Long Term</span></div><p style="font-size:12px;color:var(--slate);">Adaptive 2-week plan with differentiated paths for struggling and advanced students.</p></div></div><div style="margin-bottom:16px;"><div style="font-size:12px;font-weight:600;color:var(--slate);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">Focus areas (select all that apply)</div><div style="display:flex;gap:10px;flex-wrap:wrap;"><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="focus-loops" checked style="accent-color:var(--purple);"/> Loop conditions &amp; iteration</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="focus-functions" checked style="accent-color:var(--purple);"/> Function definitions</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="focus-types" style="accent-color:var(--purple);"/> Data types &amp; conversion</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="focus-motivation" style="accent-color:var(--purple);"/> Student engagement &amp; motivation</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="focus-advanced" style="accent-color:var(--purple);"/> Advanced students (differentiation)</label></div></div><div class="generate-btn-wrap"><button class="btn btn-purple" onclick="generateTeachingPlan()" id="gen-btn"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>Generate Plan with AI</button><span style="font-size:12px;color:var(--slate);">Uses live class data as context</span></div></div>
+      <div class="page-header">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div class="page-title">Teaching Plan Recommendations</div>
+            <div class="page-subtitle">Data-driven session plans and intervention strategies powered by class analytics</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="context-pill">
+              <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+              </svg>
+              -- students
+            </div>
+            <div class="context-pill">
+              <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+              </svg>
+              -- avg progress
+            </div>
+            <div class="context-pill" style="color:var(--red);">
+              <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+              </svg>
+              -- struggling
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title">Generate Teaching Plan</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+          <div id="plan-opt-immediate" class="week-card" style="border-color:var(--purple);background:var(--purple-pale);cursor:pointer;" onclick="selectPlanType('immediate')">
+            <div class="week-card-header">
+              <span style="font-size:13px;font-weight:600;color:var(--purple);">🚨 Immediate Intervention</span>
+              <span class="badge badge-purple">Today</span>
+            </div>
+            <p style="font-size:12px;color:#6d28d9;">Actions for right now — which students need help, how to prioritise, what to say.</p>
+          </div>
+          <div id="plan-opt-next" class="week-card" style="cursor:pointer;" onclick="selectPlanType('next')">
+            <div class="week-card-header">
+              <span style="font-size:13px;font-weight:600;">📅 Next Session Plan</span>
+              <span class="badge badge-blue">Next Class</span>
+            </div>
+            <p style="font-size:12px;color:var(--slate);">Optimal topic order, exercises, and pacing based on current class gaps.</p>
+          </div>
+          <div id="plan-opt-weekly" class="week-card" style="cursor:pointer;" onclick="selectPlanType('weekly')">
+            <div class="week-card-header">
+              <span style="font-size:13px;font-weight:600;">📆 2-Week Curriculum</span>
+              <span class="badge badge-teal">Long Term</span>
+            </div>
+            <p style="font-size:12px;color:var(--slate);">Adaptive 2-week plan with differentiated paths for struggling and advanced students.</p>
+          </div>
+        </div>
+        <div style="margin-bottom:16px;">
+          <div style="font-size:12px;font-weight:600;color:var(--slate);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">Focus areas (select all that apply)</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="focus-loops" checked style="accent-color:var(--purple);"/> 
+              Loop conditions &amp; iteration
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="focus-functions" checked style="accent-color:var(--purple);"/> 
+              Function definitions
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="focus-types" style="accent-color:var(--purple);"/> 
+              Data types &amp; conversion
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="focus-motivation" style="accent-color:var(--purple);"/> 
+              Student engagement &amp; motivation
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="focus-advanced" style="accent-color:var(--purple);"/> 
+              Advanced students (differentiation)
+            </label>
+          </div>
+        </div>
+        <div class="generate-btn-wrap">
+          <button class="btn btn-purple" onclick="generateTeachingPlan()" id="gen-btn">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+            </svg>
+            Generate Plan with AI
+          </button>
+          <span style="font-size:12px;color:var(--slate);">Uses live class data as context</span>
+        </div>
+      </div>
       <div id="plan-output-area"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;"><div class="plan-section"><div class="plan-section-header"><div class="plan-icon" style="background:var(--red-pale);"><svg fill="none" stroke="var(--red)" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div style="font-size:14px;font-weight:600;">Critical Learning Gaps</div></div><div style="display:flex;flex-direction:column;gap:8px;"><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--red-pale);border-radius:8px;border:1px solid #fca5a5;"><span style="font-size:13px;font-weight:500;">While loop termination</span><span style="font-size:13px;font-weight:700;color:var(--red);">17 students</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--amber-pale);border-radius:8px;border:1px solid #fcd34d;"><span style="font-size:13px;font-weight:500;">Counter variable logic</span><span style="font-size:13px;font-weight:700;color:var(--amber);">12 students</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--amber-pale);border-radius:8px;border:1px solid #fcd34d;"><span style="font-size:13px;font-weight:500;">Type conversion (int/str)</span><span style="font-size:13px;font-weight:700;color:var(--amber);">9 students</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--blue-pale);border-radius:8px;border:1px solid #93c5fd;"><span style="font-size:13px;font-weight:500;">Recursion basics</span><span style="font-size:13px;font-weight:700;color:var(--blue);">6 students</span></div></div></div><div class="plan-section"><div class="plan-section-header"><div class="plan-icon" style="background:var(--green-pale);"><svg fill="none" stroke="#16a34a" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div style="font-size:14px;font-weight:600;">Class Strengths to Build On</div></div><div style="display:flex;flex-direction:column;gap:8px;"><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--green-pale);border-radius:8px;border:1px solid #bbf7d0;"><span style="font-size:13px;font-weight:500;">Function definitions</span><span style="font-size:13px;font-weight:700;color:#16a34a;">92% avg</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--green-pale);border-radius:8px;border:1px solid #bbf7d0;"><span style="font-size:13px;font-weight:500;">Variable naming</span><span style="font-size:13px;font-weight:700;color:#16a34a;">88% avg</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--teal-pale);border-radius:8px;border:1px solid #99f6e4;"><span style="font-size:13px;font-weight:500;">Print statements</span><span style="font-size:13px;font-weight:700;color:var(--teal);">95% avg</span></div><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--teal-pale);border-radius:8px;border:1px solid #99f6e4;"><span style="font-size:13px;font-weight:500;">Basic arithmetic ops</span><span style="font-size:13px;font-weight:700;color:var(--teal);">87% avg</span></div></div></div></div>
-      <div class="plan-section"><div class="plan-section-header"><div class="plan-icon" style="background:var(--purple-pale);"><svg fill="none" stroke="var(--purple)" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></div><div style="font-size:14px;font-weight:600;">Student Segments for Differentiated Teaching</div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;"><div style="padding:14px;border:1.5px solid #fca5a5;border-radius:10px;background:var(--red-pale);"><div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px;">NEEDS SUPPORT · 8 students</div><div style="font-size:13px;color:#991b1b;margin-bottom:8px;">Struggling with core loop concepts. Need direct scaffolding and one-on-one intervention.</div><div style="font-size:12px;font-weight:600;color:var(--red);">Suggested: Worked examples, pair programming</div></div><div style="padding:14px;border:1.5px solid #fcd34d;border-radius:10px;background:var(--amber-pale);"><div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px;">DEVELOPING · 35 students</div><div style="font-size:13px;color:#78350f;margin-bottom:8px;">On track but benefit from additional practice and targeted hints on loop conditions.</div><div style="font-size:12px;font-weight:600;color:#92400e;">Suggested: Guided exercises, AI hints</div></div><div style="padding:14px;border:1.5px solid #86efac;border-radius:10px;background:var(--green-pale);"><div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:6px;">ADVANCED · 5 students</div><div style="font-size:13px;color:#15803d;margin-bottom:8px;">Ahead of class. Ready for challenge tasks combining functions with loops.</div><div style="font-size:12px;font-weight:600;color:#166534;">Suggested: Extension tasks, peer tutoring</div></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div class="plan-section">
+          <div class="plan-section-header">
+            <div class="plan-icon" style="background:var(--red-pale);">
+              <svg fill="none" stroke="var(--red)" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div style="font-size:14px;font-weight:600;">Critical Learning Gaps</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;" id="tp-gaps">
+            Loading...
+          </div>
+        </div>
+        <div class="plan-section">
+          <div class="plan-section-header">
+            <div class="plan-icon" style="background:var(--green-pale);">
+              <svg fill="none" stroke="#16a34a" stroke-width="2" viewBox="0 0 24 24">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </div>
+            <div style="font-size:14px;font-weight:600;">Class Strengths to Build On</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;" id="tp-strengths">
+            Loading...
+          </div>
+        </div>
+      </div>
+      <div class="plan-section">
+        <div class="plan-section-header">
+          <div class="plan-icon" style="background:var(--purple-pale);">
+            <svg fill="none" stroke="var(--purple)" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 00-3-3.87"/>
+              <path d="M16 3.13a4 4 0 010 7.75"/>
+            </svg>
+          </div>
+          <div style="font-size:14px;font-weight:600;">Student Segments for Differentiated Teaching</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;" id="tp-segments">
+          <div style="padding:14px;border:1.5px solid #fca5a5;border-radius:10px;background:var(--red-pale);">
+            <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px;">NEEDS SUPPORT · -- students</div>
+            <div style="font-size:12px;font-weight:600;color:var(--red);">--</div>
+          </div>
+          <div style="padding:14px;border:1.5px solid #fcd34d;border-radius:10px;background:var(--amber-pale);">
+            <div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px;">ON-TRACK · -- students</div>
+            <div style="font-size:12px;font-weight:600;color:#92400e;">--</div>
+          </div>
+          <div style="padding:14px;border:1.5px solid #86efac;border-radius:10px;background:var(--green-pale);">
+            <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:6px;">AHEAD · -- students</div>
+            <div style="font-size:12px;font-weight:600;color:#166534;">--</div>
+          </div>
+        </div>
+      </div>
     </div>
-
   </div>
 </div>
 

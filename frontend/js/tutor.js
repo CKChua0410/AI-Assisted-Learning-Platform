@@ -48,6 +48,12 @@ function showTutorView(view, btn) {
 // ============================================================ TUTOR DASHBOARD ============================================================
 async function loadTutorDashboard() {
   try {
+    const dateEl = document.getElementById('t-currentTime')
+    if (dateEl) {
+      dateEl.textContent = new Date().toLocaleDateString('en-US', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      })
+    }
 
     await loadLabSessionCompletionOverview()
 
@@ -1134,10 +1140,21 @@ async function loadTeachingPlanContext() {
     currentCourseId = targetCourse.id
 
     // GET /api/analytics/course/:courseId
-    const data = await apiCall(`/analytics/course/${targetCourse.id}`)
+    // GET /api/progress/course/:courseId
+    const [data, monitor] = await Promise.all([
+      apiCall(`/analytics/course/${targetCourse.id}`),
+      apiCall(`/progress/course/${targetCourse.id}`)
+    ])
+    
+    const topicStats = data.topicStats || []
 
     // Update context pills with live data
     const pills = document.querySelectorAll('#tv-teachingplan .context-pill')
+    if (pills[0]) pills[0].innerHTML = `
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+        <circle cx="9" cy="7" r="4"/>
+      </svg>${monitor.summary.total} students`
     if (pills[1]) pills[1].innerHTML = `
       <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10"/>
@@ -1146,6 +1163,50 @@ async function loadTeachingPlanContext() {
       <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
       </svg>${data.overview.strugglingCount} struggling`
+    
+    const support   = monitor.students.filter(s => s.status === 'STRUGGLING')
+    const onTrack   = monitor.students.filter(s => s.status === 'ON_TRACK')
+    const advanced  = monitor.students.filter(s => s.status === 'AHEAD')
+
+    const segmentsEl = document.getElementById('tp-segments')
+    if (segmentsEl) segmentsEl.innerHTML = `
+      <div style="padding:14px;border:1.5px solid #fca5a5;border-radius:10px;background:var(--red-pale);">
+        <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px;">NEEDS SUPPORT · ${support.length} students</div>
+        <div style="font-size:13px;color:#991b1b;margin-bottom:8px;">${support.slice(0,5).map(s=>s.name).join(', ')}${support.length>5?'…':''}</div>
+        <div style="font-size:12px;font-weight:600;color:var(--red);">Suggested: Worked examples, pair programming</div>
+      </div>
+      <div style="padding:14px;border:1.5px solid #fcd34d;border-radius:10px;background:var(--amber-pale);">
+        <div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px;">ON-TRACK · ${onTrack.length} students</div>
+        <div style="font-size:13px;color:#78350f;margin-bottom:8px;">${onTrack.slice(0,5).map(s=>s.name).join(', ')}${onTrack.length>5?'…':''}</div>
+        <div style="font-size:12px;font-weight:600;color:#92400e;">Suggested: Guided exercises, AI hints</div>
+      </div>
+      <div style="padding:14px;border:1.5px solid #86efac;border-radius:10px;background:var(--green-pale);">
+        <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:6px;">AHEAD · ${advanced.length} students</div>
+        <div style="font-size:13px;color:#15803d;margin-bottom:8px;">${advanced.slice(0,5).map(s=>s.name).join(', ')}${advanced.length>5?'…':''}</div>
+        <div style="font-size:12px;font-weight:600;color:#166534;">Suggested: Extension tasks, peer tutoring</div>
+      </div>`
+    
+    const gaps = topicStats.filter(t => t.avgScore < 70).sort((a,b) => a.avgScore - b.avgScore)
+    const strengths = topicStats.filter(t => t.avgScore >= 70).sort((a,b) => b.avgScore - a.avgScore)
+
+    const gapsEl = document.getElementById('tp-gaps')
+    if (gapsEl) gapsEl.innerHTML = gaps.length ? gaps.map(t => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--red-pale);border-radius:8px;border:1px solid #fca5a5;">
+            <span style="font-size:13px;font-weight:500;">${t.topic}</span>
+            <span style="font-size:13px;font-weight:700;color:var(--red);">${t.studentsBelow70} students</span>
+          </div>`).join('')
+      : topicStats.length
+        ? '<div style="font-size:13px;color:var(--slate);">No topics currently below the mastery threshold — class is on track.</div>'
+        : '<div style="font-size:13px;color:var(--slate);">No topic-tagged sessions with data yet.</div>'
+
+    const strengthsEl = document.getElementById('tp-strengths')
+    if (strengthsEl) strengthsEl.innerHTML = strengths.length ? strengths.map(t => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--green-pale);border-radius:8px;border:1px solid #bbf7d0;">
+            <span style="font-size:13px;font-weight:500;">${t.topic}</span>
+            <span style="font-size:13px;font-weight:700;color:#16a34a;">${t.avgScore}% avg</span>
+          </div>`).join('')
+      : '<div style="font-size:13px;color:var(--slate);">No topic-tagged sessions with data yet.</div>'
+
   } catch (err) {
     console.error('Failed to load teaching plan context:', err)
   }
