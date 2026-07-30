@@ -341,7 +341,7 @@ router.get('/alerts/:courseId', auth(['LECTURER']), async (req, res) => {
 
     const dataContext = `
       CLASS SNAPSHOT (${totalStudents} students, avg progress ${Math.round(avgScore)}%):
-      ${studentSummaries.map(s => `...`).join('\n')}
+      ${studentSummaries.map(s => `- [id:${s.studentId}] ${s.name} (${s.seat || 'no seat'}) [${s.status}]: ${Math.round(s.overallScore)}%, idle ${s.idleMins}min, help requested: ${s.helpRequested}, ${s.hintsUsed} hints, ${s.attemptsOnCurrent} attempts on "${s.currentExercise || 'none'}"${s.lastError ? `, last error: "${s.lastError}"` : ''}`).join('\n')}
 
       HINT USAGE: ${heavyHintUsers.length} student(s) have used 3+ hints: ${heavyHintUsers.map(s => s.name).join(', ') || 'none'}
 
@@ -360,16 +360,15 @@ Rules:
 - warning: if HINT USAGE shows 1 or more students with 3+ hints, generate exactly one warning-severity alert referencing that count and the students' names
 - warning: if RECENT AI FEEDBACK shows the same concept (e.g. loop termination, type conversion) mentioned across multiple feedback entries, generate one warning-severity alert naming that concept and suggesting the tutor address it with the class
 - info: a positive trend worth noting
+- studentIds must contain the numeric [id:] values from the CLASS SNAPSHOT above for every student named or referenced in the alert — never leave it empty when the alert concerns specific students; leave it empty only for class-wide alerts with no individual student
 - Only alert on what the data actually shows — don't invent numbers or names
 - If nothing warrants an alert, return []`
 
-    const raw = await chat(prompt, 'You are a precise classroom monitoring assistant. Output valid JSON only.')
-
     let alerts = []
     try {
-      alerts = JSON.parse(raw.replace(/```json|```/g, '').trim())
+      alerts = await chatJson(prompt, 'You are a precise classroom monitoring assistant. Output valid JSON only.')
     } catch (e) {
-      console.error('Bad AI alerts JSON:', raw)
+      console.error('Bad AI alerts JSON:', e.raw)
     }
 
     res.json({ alerts, generatedAt: new Date() })
@@ -418,13 +417,11 @@ Rules:
 - Return up to 4 items total, ordered most important first
 - If there's not enough data for a category, omit it`
 
-    const raw = await chat(prompt, 'You are a precise, encouraging academic feedback synthesizer. Output valid JSON only.')
-
     let alerts = []
     try {
-      alerts = JSON.parse(raw.replace(/```json|```/g, '').trim())
+      alerts = await chatJson(prompt, 'You are a precise, encouraging academic feedback synthesizer. Output valid JSON only.')
     } catch (e) {
-      console.error('Bad AI feedback-summary JSON:', raw)
+      console.error('Bad AI feedback-summary JSON:', e.raw)
     }
 
     const generatedAt = new Date()
