@@ -881,17 +881,18 @@ async function aiGenerateExercise() {
   if (!currentCourseId) { alert('No session selected'); return }
   const type = document.getElementById('ef-type').value // 'Live Coding' | 'MCQ'
   const exerciseType = type === 'MCQ' ? 'MCQ' : 'CODING'
+  const difficulty = document.getElementById('ef-difficulty').value
 
   const btn = document.getElementById('ai-generate-btn')
   btn.disabled = true
   btn.textContent = 'Generating...'
 
   try {
-    const draft = await apiCall('/ai/generate-exercise', 'POST', { courseId: currentCourseId, exerciseType })
+    const draft = await apiCall('/ai/generate-exercise', 'POST', { courseId: currentCourseId, exerciseType, difficulty })
 
     document.getElementById('ef-title').value = draft.title || ''
     document.getElementById('ef-description').value = draft.description || ''
-    document.getElementById('ef-difficulty').value = draft.difficulty || 'Easy'
+    // ef-difficulty already reflects the tutor's choice — don't overwrite it
 
     if (exerciseType === 'MCQ') {
       document.getElementById('ef-questions-list').innerHTML = '' // clear existing blocks

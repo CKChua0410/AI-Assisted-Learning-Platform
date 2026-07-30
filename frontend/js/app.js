@@ -53,6 +53,13 @@ function formatPlanText(text) {
     .replace(/\n{2,}/g, '<br>')
 }
 
+document.addEventListener('keydown', (e) => {
+  if (e.target.classList?.contains('code-editor') && e.key === 'Tab') {
+    e.preventDefault()
+    document.execCommand('insertText', false, '  ')
+  }
+})
+
 // ============================================================ HASH ROUTING ============================================================
 let _isRouting = false  // guard flag
 

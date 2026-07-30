@@ -6,7 +6,7 @@ const groq = new Groq({
 
 const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
 
-async function chat(prompt, systemPrompt = '') {
+async function chat(prompt, systemPrompt = '', maxTokens= 2048) {
   const response = await groq.chat.completions.create({
     model: MODEL,
     messages: [
@@ -14,17 +14,9 @@ async function chat(prompt, systemPrompt = '') {
       { role: 'user', content: prompt }
     ],
     temperature: 0.7,
-    max_tokens: 1024
+    max_tokens: maxTokens
   })
   return response.choices[0].message.content
-}
-
-function extractJson(raw) {
-  const cleaned = raw.replace(/```json|```/g, '').trim()
-  const start = cleaned.indexOf('{')
-  const end = cleaned.lastIndexOf('}')
-  if (start === -1 || end === -1) throw new Error('No JSON object found')
-  return cleaned.slice(start, end + 1)
 }
 
 function sanitizeJsonString(raw) {
@@ -59,26 +51,56 @@ function sanitizeJsonString(raw) {
   return result
 }
 
-async function chatJson(prompt, system) {
-  const raw = await chat(prompt, system)
-  const candidate = extractJson(raw)
+function extractJson(raw) {
+  const cleaned = raw.replace(/```json|```/g, '').trim()
+  const firstBrace = cleaned.indexOf('{')
+  const firstBracket = cleaned.indexOf('[')
 
+  let start, end
+  if (firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace)) {
+    start = firstBracket
+    end = cleaned.lastIndexOf(']')
+  } else {
+    start = firstBrace
+    end = cleaned.lastIndexOf('}')
+  }
+
+  if (start === -1 || end === -1) throw new Error('No JSON found')
+  return cleaned.slice(start, end + 1)
+}
+
+async function chatJson(prompt, system, maxTokens = 2048) {
+  let raw
   try {
-    return JSON.parse(candidate)
-  } catch (e) {
+    raw = await chat(prompt, system, maxTokens)
+    const candidate = extractJson(raw)
+
     try {
-      return JSON.parse(sanitizeJsonString(candidate))
-    } catch (e2) {
+      return JSON.parse(candidate)
+    } catch (e) {
       try {
+        return JSON.parse(sanitizeJsonString(candidate))
+      } catch (e2) {
         const { jsonrepair } = require('jsonrepair')
         return JSON.parse(jsonrepair(sanitizeJsonString(candidate)))
-      } catch (e3) {
-        const err = new Error('AI returned an unparsable response')
-        err.raw = raw
-        throw err
       }
     }
+  } catch (err) {
+    const wrapped = new Error(err.message || 'AI returned an unparsable response')
+    wrapped.raw = raw
+    throw wrapped
   }
 }
 
-module.exports = { chat, chatJson, extractJson, sanitizeJsonString }
+function normalizeEscapedWhitespace(str) {
+  if (typeof str !== 'string') return str
+  if (str.includes('\\n') && !str.includes('\n')) {
+    return str
+      .replace(/\\r\\n/g, '\n')
+      .replace(/\\n/g, '\n')
+      .replace(/\\t/g, '\t')
+  }
+  return str
+}
+
+module.exports = { chat, chatJson, extractJson, sanitizeJsonString, normalizeEscapedWhitespace }
