@@ -631,10 +631,12 @@ async function showExerciseDetail(exerciseId) {
             </div>`).join('')}
         </div>` : ''}
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-primary btn-sm"
-            onclick="updateExerciseStatus(${ex.id}, 'ACTIVE')">Activate</button>
-          <button class="btn btn-secondary btn-sm"
-            onclick="updateExerciseStatus(${ex.id}, 'LOCKED')">Lock</button>
+          ${ex.status === 'ACTIVE'
+            ? `<button class="btn btn-secondary btn-sm"
+                onclick="updateExerciseStatus(${ex.id}, 'LOCKED')">Lock</button>`
+            : `<button class="btn btn-primary btn-sm"
+                onclick="updateExerciseStatus(${ex.id}, 'ACTIVE')">Activate</button>`
+          }
           <button class="btn btn-secondary btn-sm"
             onclick="updateExerciseStatus(${ex.id}, 'COMPLETE')">Mark Complete</button>
           <button class="btn btn-secondary btn-sm" style="color:var(--red);border-color:var(--red);"
