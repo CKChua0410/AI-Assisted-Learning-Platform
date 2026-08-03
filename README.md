@@ -21,9 +21,9 @@ delivery, and AI-assisted tutoring for programming students.
 2. Run `npm install` in `/backend`
 3. Set up `.env` with `DATABASE_URL`, `JWT_SECRET`, `GROQ_API_KEY`
 4. Run `npx prisma migrate deploy`
-5. Run `npx prisma db seed` (optional, for demo accounts)
-6. Start the server: `node src/index.js`
-7. Open `frontend/index.html` (or serve it) in a browser
+5. Start the server: `npm run dev`
+6. Open `frontend/index.html` (or serve it) in a browser
+7. Sign up a tutor and student account manually through the app to get started
 
 ## Project Structure
 - `/frontend` — HTML/CSS/JS client
